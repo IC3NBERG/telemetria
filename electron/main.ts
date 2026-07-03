@@ -80,8 +80,9 @@ async function initialize(): Promise<void> {
   registerIpcHandlers()
 
   ipcMain.handle(IPC_CHANNELS.UDP_START, async () => {
-    if (isListening()) return { status: 'already_running' }
-    await startListener()
+    if (!isListening()) {
+      await startListener()
+    }
     rendererStream.start()
     raceAssistantEngine.start()
     sessionManager.startWatchdog()

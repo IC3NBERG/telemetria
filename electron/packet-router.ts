@@ -2,7 +2,6 @@ import { startListener } from './udp-listener'
 import { rendererStream, raceAssistantEngine } from './main'
 import { sessionManager } from './session/manager'
 import { sendToWorker } from './ipc/handlers'
-import { frameGapDetector } from './utils/frame-gap-detector'
 import { parsePacket, PACKET_NAMES } from './packet-parser'
 import type { ParsedPacket } from './packet-parser/types'
 import { BrowserWindow } from 'electron'
@@ -18,9 +17,6 @@ export function registerPacketProcessing(): void {
     const frameId = buffer.readUInt32LE(18)
     const overallFrameId = buffer.readUInt32LE(22)
     const sessionTime = buffer.readFloatLE(14)
-
-    const { isDuplicate } = frameGapDetector.check(`p${packetId}`, frameId)
-    if (isDuplicate) return
 
     const parsed = parsePacket(buffer, packetId)
     if (!parsed) return
