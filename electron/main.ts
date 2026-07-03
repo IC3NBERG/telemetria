@@ -129,8 +129,8 @@ async function initialize(): Promise<void> {
 
 app.whenReady().then(async () => {
   try {
-    createWindow()
     await initialize()
+    createWindow()
     console.log('[telemetria] ready')
   } catch (err) {
     console.error('[telemetria] init failed:', err)
