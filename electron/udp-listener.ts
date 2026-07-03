@@ -36,11 +36,11 @@ export function startListener(onPacket?: (buffer: Buffer, packetId: number) => v
       if (packetFormat !== settings.udpFormat) return
 
       const packetId = msg.readUInt8(5)
-      const frameId = msg.readUInt32LE(21)
-      const overallFrameId = msg.readUInt32LE(25)
-      const sessionTime = msg.readFloatLE(13)
+      const frameId = msg.readUInt32LE(18)
+      const overallFrameId = msg.readUInt32LE(22)
+      const sessionTime = msg.readFloatLE(14)
 
-      const { isDuplicate } = frameGapDetector.check(`pkt${packetId}`, frameId)
+      const { isDuplicate } = frameGapDetector.check(`p${packetId}`, frameId)
       if (isDuplicate) return
 
       if (onPacket) {

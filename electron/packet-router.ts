@@ -3,7 +3,7 @@ import { rendererStream, raceAssistantEngine } from './main'
 import { sessionManager } from './session/manager'
 import { sendToWorker } from './ipc/handlers'
 import { frameGapDetector } from './utils/frame-gap-detector'
-import { parsePacket } from './packet-parser'
+import { parsePacket, PACKET_NAMES } from './packet-parser'
 import type { ParsedPacket } from './packet-parser/types'
 import { BrowserWindow } from 'electron'
 import { IPC_CHANNELS, CarTelemetrySnapshot } from '../shared/types'
@@ -14,16 +14,18 @@ function getWindow(): BrowserWindow | null {
 
 export function registerPacketProcessing(): void {
   startListener((buffer: Buffer, packetId: number) => {
-    const sessionUID = buffer.readBigUInt64LE(7).toString()
-    const frameId = buffer.readUInt32LE(19)
-    const overallFrameId = buffer.readUInt32LE(23)
-    const sessionTime = buffer.readFloatLE(15)
+    const sessionUID = buffer.readBigUInt64LE(6).toString()
+    const frameId = buffer.readUInt32LE(18)
+    const overallFrameId = buffer.readUInt32LE(22)
+    const sessionTime = buffer.readFloatLE(14)
 
     const { isDuplicate } = frameGapDetector.check(`p${packetId}`, frameId)
     if (isDuplicate) return
 
     const parsed = parsePacket(buffer, packetId)
     if (!parsed) return
+
+    console.log('Received packetId:', parsed.header.packetId, 'type:', PACKET_NAMES[parsed.header.packetId] ?? 'unknown')
 
     route(parsed, frameId, overallFrameId, sessionTime, sessionUID)
   })
