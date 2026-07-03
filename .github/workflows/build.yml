@@ -7,6 +7,8 @@ on:
 jobs:
   release:
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +35,7 @@ jobs:
         run: |
           npm install
           npm run build
-          npx electron-builder --mac --publish always
+          npx electron-builder --mac --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -42,5 +44,8 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Telemetria ${{ steps.version.outputs.tag }}
-          files: release/*.dmg
+          files: |
+            release/*.dmg
+            release/*.dmg.blockmap
           make_latest: true
+          token: ${{ secrets.GITHUB_TOKEN }}
