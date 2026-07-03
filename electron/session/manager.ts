@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron'
 import { IPC_CHANNELS, SessionMeta } from '../../shared/types'
-import { dbQuery, dbGet, getWorker } from '../database'
+import { dbQuery, dbRun, dbGet, getWorker } from '../database'
 import { sendToWorker } from '../ipc/handlers'
 
 const SESSION_TYPE_LABELS: Record<number, string> = {
@@ -76,7 +76,7 @@ export class SessionManager {
     }
 
     if (existing && existing.status === 'interrupted') {
-      dbQuery('UPDATE sessions SET status = @status WHERE id = @id', { status: 'live', id: existing.id })
+      dbRun('UPDATE sessions SET status = @status WHERE id = @id', { status: 'live', id: existing.id })
       this.currentSessionId = existing.id
       this.currentSessionUID = sessionUID
       this.emitSessionUpdate()
@@ -86,7 +86,7 @@ export class SessionManager {
     const sessionType = (sessionData.sessionType as number) ?? 0
     const sessionLabel = SESSION_TYPE_LABELS[sessionType] ?? 'Unknown'
 
-    const result = dbQuery(
+    const result = dbRun(
       `INSERT INTO sessions (
         session_uid, session_type, session_type_label, track_id, track_length,
         weather, air_temp, track_temp, total_laps, session_duration,
@@ -121,7 +121,7 @@ export class SessionManager {
       },
     ) as { lastInsertRowid: number }
 
-    this.currentSessionId = result.lastInsertRowid
+    this.currentSessionId = result!.lastInsertRowid
     this.currentSessionUID = sessionUID
 
     sendToWorker({ type: 'set_session', sessionId: this.currentSessionId })
@@ -132,7 +132,7 @@ export class SessionManager {
 
   private updateSessionMeta(sessionData: Record<string, unknown>): void {
     if (!this.currentSessionId) return
-    dbQuery(
+    dbRun(
       `UPDATE sessions SET
         weather = @weather, air_temp = @air_temp, track_temp = @track_temp,
         total_laps = @total_laps, session_duration = @session_duration, safety_car_status = @safety_car_status
@@ -154,7 +154,7 @@ export class SessionManager {
     const elapsed = Date.now() - this.lastHeartbeat
     if (elapsed > this.timeoutSeconds * 1000) {
       console.log(`[session] timeout (${elapsed}ms) — marking session ${this.currentSessionId} as interrupted`)
-      dbQuery('UPDATE sessions SET status = @status, end_time = @end_time WHERE id = @id', {
+      dbRun('UPDATE sessions SET status = @status, end_time = @end_time WHERE id = @id', {
         status: 'interrupted',
         end_time: new Date().toISOString(),
         id: this.currentSessionId,
@@ -167,7 +167,7 @@ export class SessionManager {
 
   endSession(reason = 'finished'): void {
     if (!this.currentSessionId) return
-    dbQuery('UPDATE sessions SET status = @status, end_time = @end_time WHERE id = @id', {
+    dbRun('UPDATE sessions SET status = @status, end_time = @end_time WHERE id = @id', {
       status: reason,
       end_time: new Date().toISOString(),
       id: this.currentSessionId,

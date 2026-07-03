@@ -17,15 +17,30 @@ export function initDatabase(): Promise<void> {
   pendingInit = new Promise((resolve, reject) => {
     const dbPath = getDbPath()
 
-    openDb()
-    getDb()?.exec(`
-      CREATE TABLE IF NOT EXISTS migrations (
-        version INTEGER PRIMARY KEY,
-        applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-      )
-    `)
+    try {
+      openDb()
+      getDb()?.exec(`
+        CREATE TABLE IF NOT EXISTS migrations (
+          version INTEGER PRIMARY KEY,
+          applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+      `)
+    } catch (err) {
+      console.error('[db] failed to open:', err)
+      pendingInit = null
+      reject(err)
+      return
+    }
 
-    worker = new Worker(path.join(__dirname, 'database', 'worker.js'))
+    try {
+      worker = new Worker(path.join(__dirname, 'database', 'worker.js'))
+    } catch (err) {
+      console.error('[db] failed to create worker:', err)
+      pendingInit = null
+      reject(err)
+      return
+    }
+
     worker.on('message', (msg) => {
       if (msg.type === 'ready') {
         ready = true
@@ -35,7 +50,10 @@ export function initDatabase(): Promise<void> {
         console.error('[db] worker error:', msg.message)
       }
     })
-    worker.on('error', reject)
+    worker.on('error', (err) => {
+      pendingInit = null
+      reject(err)
+    })
     worker.postMessage({ type: 'init', path: dbPath })
   })
 
@@ -72,6 +90,14 @@ export function dbQuery(sql: string, params?: Record<string, unknown>): unknown 
   const stmt = d.prepare(sql)
   if (params) return stmt.all(params)
   return stmt.all()
+}
+
+export function dbRun(sql: string, params?: Record<string, unknown>): { changes: number; lastInsertRowid: number } | null {
+  const d = getDb()
+  if (!d) return null
+  const stmt = d.prepare(sql)
+  if (params) return stmt.run(params) as { changes: number; lastInsertRowid: number }
+  return stmt.run() as { changes: number; lastInsertRowid: number }
 }
 
 export function dbGet(sql: string, params?: Record<string, unknown>): unknown {

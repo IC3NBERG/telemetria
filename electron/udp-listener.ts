@@ -7,6 +7,8 @@ import { frameGapDetector } from './utils/frame-gap-detector'
 let socket: Socket | null = null
 let running = false
 let lastError: string | null = null
+let detectedFormat: number | null = null
+let formatMismatchLogged = false
 
 export function isListening(): boolean {
   return running
@@ -18,6 +20,10 @@ export function getLastError(): string | null {
 
 export function clearLastError(): void {
   lastError = null
+}
+
+export function getDetectedFormat(): number | null {
+  return detectedFormat
 }
 
 export function startListener(onPacket?: (buffer: Buffer, packetId: number) => void): Promise<void> {
@@ -43,7 +49,13 @@ export function startListener(onPacket?: (buffer: Buffer, packetId: number) => v
       if (msg.length < 29) return
 
       const packetFormat = msg.readUInt16LE(0)
-      if (packetFormat !== settings.udpFormat) return
+      if (packetFormat !== settings.udpFormat) {
+        if (!formatMismatchLogged) {
+          console.warn(`[udp] packet format ${packetFormat} does not match configured format ${settings.udpFormat} — accepting anyway. Set "udpFormat" to ${packetFormat} in settings to silence this.`)
+          formatMismatchLogged = true
+        }
+        detectedFormat = packetFormat
+      }
 
       const packetId = msg.readUInt8(5)
       const frameId = msg.readUInt32LE(18)
@@ -60,6 +72,8 @@ export function startListener(onPacket?: (buffer: Buffer, packetId: number) => v
 
     socket.bind(settings.udpPort, settings.udpIp, () => {
       lastError = null
+      formatMismatchLogged = false
+      detectedFormat = null
       running = true
       console.log(`[udp] listening on ${settings.udpIp}:${settings.udpPort}`)
       resolve()
@@ -73,6 +87,7 @@ export function stopListener(): void {
     try { socket.close() } catch { /* ignore */ }
     socket = null
   }
+  frameGapDetector.reset()
   console.log('[udp] listener stopped')
 }
 

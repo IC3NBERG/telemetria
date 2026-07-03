@@ -76,11 +76,10 @@ export function LiveTelemetry() {
         <div style={{ width: '280px', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto' }}>
           <InputGraph throttle={car.throttle} brake={car.brake} steer={car.steer} />
           <TyreWidget
-            label="Tyres"
-            surfaceTemp={car.tyreSurfaceTemp[0]}
-            innerTemp={car.tyreInnerTemp[0]}
-            pressure={car.tyrePressure[0]}
-            wear={car.tyreWear[0]}
+            surfaceTemp={car.tyreSurfaceTemp}
+            innerTemp={car.tyreInnerTemp}
+            pressure={car.tyrePressure}
+            wear={car.tyreWear}
           />
         </div>
 

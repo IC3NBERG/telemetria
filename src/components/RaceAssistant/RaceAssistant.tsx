@@ -60,10 +60,11 @@ export function RaceAssistant() {
         <StatusRow label="Compound" value={getTyreName(car.tyreCompoundVisual)} />
         <StatusRow label="Age" value={`${car.tyresAgeLaps} laps`} />
         <StatusRow label="Avg Wear" value={`${avgWear.toFixed(1)}%`} color={avgWear > 70 ? 'var(--accent-yellow)' : avgWear > 50 ? 'var(--accent)' : 'var(--accent-green)'} />
-        <StatusRow label="FL" value={`${car.tyreInnerTemp[0]}°C / ${car.tyreWear[0].toFixed(1)}%`} />
-        <StatusRow label="FR" value={`${car.tyreInnerTemp[1]}°C / ${car.tyreWear[1].toFixed(1)}%`} />
-        <StatusRow label="RL" value={`${car.tyreInnerTemp[2]}°C / ${car.tyreWear[2].toFixed(1)}%`} />
-        <StatusRow label="RR" value={`${car.tyreInnerTemp[3]}°C / ${car.tyreWear[3].toFixed(1)}%`} />
+        {/* Wheel order from game: RL=0, RR=1, FL=2, FR=3 */}
+        <StatusRow label="FL" value={`${(car.tyreInnerTemp[2] ?? 0).toFixed(0)}°C / ${(car.tyreWear[2] ?? 0).toFixed(1)}%`} />
+        <StatusRow label="FR" value={`${(car.tyreInnerTemp[3] ?? 0).toFixed(0)}°C / ${(car.tyreWear[3] ?? 0).toFixed(1)}%`} />
+        <StatusRow label="RL" value={`${(car.tyreInnerTemp[0] ?? 0).toFixed(0)}°C / ${(car.tyreWear[0] ?? 0).toFixed(1)}%`} />
+        <StatusRow label="RR" value={`${(car.tyreInnerTemp[1] ?? 0).toFixed(0)}°C / ${(car.tyreWear[1] ?? 0).toFixed(1)}%`} />
       </StatusSection>
 
       <StatusSection title="Fuel & ERS">

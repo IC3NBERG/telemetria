@@ -9,6 +9,7 @@ import { RendererStream } from './utils/renderer-stream'
 import { getSettings } from './settings/store'
 import { registerPacketProcessing, getPacketCallback } from './packet-router'
 import { RaceAssistantEngine } from './race-assistant'
+import { IPC_CHANNELS } from '../shared/types'
 
 export const rendererStream = new RendererStream(25)
 export const raceAssistantEngine = new RaceAssistantEngine()
@@ -92,14 +93,19 @@ async function initialize(): Promise<void> {
   registerIpcHandlers()
 
   ipcMain.handle(IPC_CHANNELS.UDP_START, async () => {
-    if (!isListening()) {
-      const cb = getPacketCallback()
-      await startListener(cb ?? undefined)
+    try {
+      if (!isListening()) {
+        const cb = getPacketCallback()
+        await startListener(cb ?? undefined)
+      }
+      rendererStream.start()
+      raceAssistantEngine.start()
+      sessionManager.startWatchdog()
+      return { status: 'started', lastError: null }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      return { status: 'error', lastError: msg }
     }
-    rendererStream.start()
-    raceAssistantEngine.start()
-    sessionManager.startWatchdog()
-    return { status: 'started', lastError: getLastError() }
   })
 
   ipcMain.handle(IPC_CHANNELS.UDP_STOP, () => {

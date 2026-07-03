@@ -32,6 +32,13 @@ export class FrameGapDetector {
     return { isDuplicate: false, gap }
   }
 
+  reset(): void {
+    this.lastFrameIds.clear()
+    this.gapCount = 0
+    this.totalFrames = 0
+    this.lastLogTime = 0
+  }
+
   stats(): { gapCount: number; totalFrames: number; gapRatio: number } {
     return {
       gapCount: this.gapCount,

@@ -43,26 +43,41 @@ function AppContent() {
     })
   }, [])
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      window.telemetria?.udpStatus().then((res: unknown) => {
-        const r = res as { listening: boolean; lastError?: string | null }
-        if (r.lastError) setUdpError(r.lastError)
-        if (!r.listening) setUdpActive(false)
-      }).catch(() => {})
-    }, 5000)
-    return () => clearInterval(interval)
-  }, [])
-
   function handleThemeChange(theme: ThemeMode) {
     document.documentElement.dataset.theme = theme
   }
 
   useEffect(() => {
+    let cancelled = false
     window.telemetria?.startUdp().then((res: unknown) => {
-      const r = res as { status: string }
-      setUdpActive(r.status === 'started' || r.status === 'already_running')
-    }).catch(() => {})
+      if (cancelled) return
+      const r = res as { status: string; lastError?: string | null }
+      if (r.status === 'error') {
+        setUdpError(r.lastError ?? 'Unknown error')
+        setUdpActive(false)
+      } else {
+        setUdpActive(true)
+        setUdpError(null)
+      }
+    }).catch(() => {
+      if (!cancelled) {
+        setUdpActive(false)
+        setUdpError('Failed to start UDP listener')
+      }
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      try {
+        const res = await window.telemetria?.udpStatus() as { listening: boolean; lastError?: string | null; udpFormat?: number } | undefined
+        if (!res) return
+        if (res.lastError) setUdpError(res.lastError)
+        if (!res.listening) setUdpActive(false)
+      } catch { /* ignore */ }
+    }, 5000)
+    return () => clearInterval(interval)
   }, [])
 
   return (

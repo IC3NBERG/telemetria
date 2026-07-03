@@ -13,6 +13,7 @@ export class RendererStream {
 
   setWindow(win: BrowserWindow) {
     this.window = win
+    this.buffer = []
   }
 
   setHz(hz: number) {

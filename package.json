@@ -1,6 +1,6 @@
 {
   "name": "telemetria",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "IC3NBERG",
   "description": "F1 2025 Telemetry Desktop App — live UDP parsing, persistence, race assistant",
   "main": "dist-electron/main.js",
