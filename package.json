@@ -1,6 +1,6 @@
 {
   "name": "telemetria",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "author": "IC3NBERG",
   "description": "F1 2025 Telemetry Desktop App — live UDP parsing, persistence, race assistant",
   "main": "dist-electron/main.js",
@@ -50,6 +50,7 @@
       "owner": "IC3NBERG",
       "repo": "F1-telemetria"
     },
+    "artifactName": "${productName}-v${version}.${ext}",
     "mac": {
       "target": [
         "dmg"
