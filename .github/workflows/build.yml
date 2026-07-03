@@ -14,7 +14,7 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
-      - run: npx electron-builder --mac --publish never
+      - run: npx electron-builder --mac --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Create Release

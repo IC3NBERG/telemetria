@@ -1,9 +1,12 @@
+export type ThemeMode = 'dark' | 'light'
+
 export interface Settings {
   udpPort: number
   udpIp: string
   udpFormat: number
   sessionTimeoutSeconds: number
   rendererThrottleHz: number
+  theme: ThemeMode
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -12,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   udpFormat: 2025,
   sessionTimeoutSeconds: 8,
   rendererThrottleHz: 25,
+  theme: 'dark',
 }
 
 export interface BatchTelemetryFrame {
@@ -140,4 +144,8 @@ export const IPC_CHANNELS = {
   RECORDER_STOP: 'recorder:stop',
 
   DEV_SET_SESSION: 'dev:setSession',
+
+  APP_GET_VERSION: 'app:getVersion',
+  UPDATE_AVAILABLE: 'app:updateAvailable',
+  UPDATE_DOWNLOADED: 'app:updateDownloaded',
 } as const

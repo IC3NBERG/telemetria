@@ -32,6 +32,16 @@ const api = {
     ipcRenderer.on(IPC_CHANNELS.ADVICE, handler)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.ADVICE, handler)
   },
+  onUpdateAvailable: (cb: (data: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: unknown) => cb(data)
+    ipcRenderer.on(IPC_CHANNELS.UPDATE_AVAILABLE, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_AVAILABLE, handler)
+  },
+  onUpdateDownloaded: (cb: (data: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: unknown) => cb(data)
+    ipcRenderer.on(IPC_CHANNELS.UPDATE_DOWNLOADED, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_DOWNLOADED, handler)
+  },
 
   getSessions: () => ipcRenderer.invoke(IPC_CHANNELS.DB_GET_SESSIONS),
   getLaps: (sessionId: number, carIndex?: number) => ipcRenderer.invoke(IPC_CHANNELS.DB_GET_LAPS, sessionId, carIndex),
@@ -46,6 +56,8 @@ const api = {
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
   updateSettings: (partial: Record<string, unknown>) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, partial),
+
+  getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_VERSION),
 
   startUdp: () => ipcRenderer.invoke(IPC_CHANNELS.UDP_START),
   stopUdp: () => ipcRenderer.invoke(IPC_CHANNELS.UDP_STOP),

@@ -5,6 +5,10 @@ interface TelemetriaAPI {
   onSessionUpdate: (cb: (data: unknown) => void) => () => void
   onEvent: (cb: (data: unknown) => void) => () => void
   onAdvice: (cb: (data: unknown) => void) => () => void
+  onUpdateAvailable: (cb: (data: unknown) => void) => () => void
+  onUpdateDownloaded: (cb: (data: unknown) => void) => () => void
+
+  getVersion: () => Promise<string>
 
   getSessions: () => Promise<unknown>
   getLaps: (sessionId: number, carIndex?: number) => Promise<unknown>

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
+import { autoUpdater } from 'electron-updater'
 import { initDatabase, closeDatabase, isDbReady } from './database'
 import { registerIpcHandlers, sendToWorker } from './ipc/handlers'
 import { startListener, stopListener, isListening } from './udp-listener'
@@ -48,6 +49,27 @@ function createWindow(): void {
   })
 }
 
+function setupAutoUpdater() {
+  if (isDev) return
+
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+
+  autoUpdater.on('update-available', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.UPDATE_AVAILABLE, true)
+    }
+  })
+
+  autoUpdater.on('update-downloaded', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.UPDATE_DOWNLOADED, true)
+    }
+  })
+
+  autoUpdater.checkForUpdates().catch(() => {})
+}
+
 async function initialize(): Promise<void> {
   const settings = getSettings()
   rendererStream.setHz(settings.rendererThrottleHz)
@@ -79,6 +101,12 @@ async function initialize(): Promise<void> {
   })
 
   registerPacketProcessing()
+
+  setupAutoUpdater()
+
+  ipcMain.handle(IPC_CHANNELS.APP_GET_VERSION, () => {
+    return app.getVersion()
+  })
 }
 
 app.whenReady().then(async () => {

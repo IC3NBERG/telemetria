@@ -28,7 +28,7 @@ async function build() {
     target: 'node22',
     format: 'cjs',
     sourcemap: true,
-    external: ['electron', 'better-sqlite3', 'electron-store'],
+    external: ['electron', 'better-sqlite3', 'electron-store', 'electron-updater'],
   })
   console.log('[esbuild] electron built')
 

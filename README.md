@@ -124,6 +124,16 @@ Output in `release/`:
 - **Windows**: `.exe` (NSIS installer)
 - **Linux**: `.AppImage`
 
+### First Launch (macOS)
+
+If Gatekeeper blocks the app:
+
+```bash
+xattr -d com.apple.quarantine /Applications/Telemetria.app
+```
+
+This applies once per version update.
+
 ---
 
 ## Developer Tools

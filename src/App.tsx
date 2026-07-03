@@ -4,6 +4,8 @@ import { Dashboard } from './components/Dashboard/Dashboard'
 import { SessionList } from './components/SessionPanel/SessionList'
 import { ExportPanel } from './components/Export/ExportPanel'
 import { RaceAssistant } from './components/RaceAssistant/RaceAssistant'
+import { SettingsPanel } from './components/Settings/SettingsPanel'
+import type { ThemeMode } from '../shared/types'
 
 interface SessionInfo {
   id: number
@@ -17,13 +19,31 @@ interface SessionInfo {
   end_time: string | null
 }
 
-type Tab = 'live' | 'history' | 'export'
+type Tab = 'live' | 'history' | 'export' | 'settings'
 
 function AppContent() {
   const { state } = useTelemetry()
   const [activeTab, setActiveTab] = useState<Tab>('live')
   const [currentSession, setCurrentSession] = useState<SessionInfo | null>(null)
   const [udpActive, setUdpActive] = useState(false)
+  const [appVersion, setAppVersion] = useState('')
+
+  useEffect(() => {
+    window.telemetria?.getVersion().then(setAppVersion).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    window.telemetria?.getSettings().then((s) => {
+      const settings = s as { theme?: string }
+      if (settings?.theme) {
+        document.documentElement.dataset.theme = settings.theme
+      }
+    })
+  }, [])
+
+  function handleThemeChange(theme: ThemeMode) {
+    document.documentElement.dataset.theme = theme
+  }
 
   useEffect(() => {
     window.telemetria?.startUdp().then((res: unknown) => {
@@ -67,8 +87,20 @@ function AppContent() {
           }}>
             F1 2025
           </span>
+          {appVersion && (
+            <span style={{
+              fontSize: '9px',
+              color: 'var(--text-muted)',
+              padding: '2px 6px',
+              border: '1px solid var(--border)',
+              borderRadius: '2px',
+              fontFamily: 'var(--font-mono)',
+            }}>
+              v{appVersion}
+            </span>
+          )}
           <nav style={{ display: 'flex', gap: '2px', marginLeft: '16px' }}>
-            {(['live', 'history', 'export'] as Tab[]).map((tab) => (
+            {(['live', 'history', 'export', 'settings'] as Tab[]).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -182,6 +214,7 @@ function AppContent() {
             </div>
           )}
           {activeTab === 'export' && <ExportPanel />}
+          {activeTab === 'settings' && <SettingsPanel onThemeChange={handleThemeChange} />}
         </section>
       </main>
     </div>
