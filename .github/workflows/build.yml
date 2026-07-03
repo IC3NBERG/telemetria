@@ -7,8 +7,6 @@ on:
 jobs:
   release:
     runs-on: macos-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +35,7 @@ jobs:
           npm run build
           npx electron-builder --mac --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
 
       - if: steps.check.outputs.skip == 'false'
         uses: softprops/action-gh-release@v2
@@ -48,4 +46,4 @@ jobs:
             release/*.dmg
             release/*.dmg.blockmap
           make_latest: true
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GH_PAT }}
