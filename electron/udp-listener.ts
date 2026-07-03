@@ -6,9 +6,18 @@ import { frameGapDetector } from './utils/frame-gap-detector'
 
 let socket: Socket | null = null
 let running = false
+let lastError: string | null = null
 
 export function isListening(): boolean {
   return running
+}
+
+export function getLastError(): string | null {
+  return lastError
+}
+
+export function clearLastError(): void {
+  lastError = null
 }
 
 export function startListener(onPacket?: (buffer: Buffer, packetId: number) => void): Promise<void> {
@@ -23,6 +32,7 @@ export function startListener(onPacket?: (buffer: Buffer, packetId: number) => v
 
     socket.on('error', (err) => {
       console.error('[udp] socket error:', err)
+      lastError = err.message
       running = false
       reject(err)
     })
@@ -49,6 +59,7 @@ export function startListener(onPacket?: (buffer: Buffer, packetId: number) => v
     })
 
     socket.bind(settings.udpPort, settings.udpIp, () => {
+      lastError = null
       running = true
       console.log(`[udp] listening on ${settings.udpIp}:${settings.udpPort}`)
       resolve()

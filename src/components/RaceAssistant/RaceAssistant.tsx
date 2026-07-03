@@ -1,6 +1,6 @@
 import { useCarData, useHistory } from '../../hooks/useTelemetry'
 import { useTelemetry } from '../../context/TelemetryContext'
-import { getTyreName } from '../../../electron/race-assistant/engine'
+import { getTyreName } from '../../../shared/tyres'
 import type { RaceAssistantAdvice } from '../../../shared/types'
 
 export function RaceAssistant() {

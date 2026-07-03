@@ -62,6 +62,7 @@ const api = {
   startUdp: () => ipcRenderer.invoke(IPC_CHANNELS.UDP_START),
   stopUdp: () => ipcRenderer.invoke(IPC_CHANNELS.UDP_STOP),
   udpStatus: () => ipcRenderer.invoke(IPC_CHANNELS.UDP_STATUS),
+  quitAndInstall: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_QUIT_AND_INSTALL),
 }
 
 contextBridge.exposeInMainWorld('telemetria', api)

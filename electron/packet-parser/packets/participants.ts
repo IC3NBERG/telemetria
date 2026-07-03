@@ -2,7 +2,7 @@ import { HEADER_SIZE, parseHeader } from '../header'
 import { readString } from '../utils'
 import type { ParsedPacket, ParticipantEntry } from '../types'
 
-const PARTICIPANT_SIZE = 55
+const PARTICIPANT_SIZE = 67
 
 export function parseParticipants(buf: Buffer): ParsedPacket {
   const header = parseHeader(buf)
@@ -22,9 +22,9 @@ export function parseParticipants(buf: Buffer): ParsedPacket {
       myTeam: buf.readUInt8(o + 4),
       raceNumber: buf.readUInt8(o + 5),
       nationality: buf.readUInt8(o + 6),
-      name: readString(buf, o + 7, 32),
-      yourTelemetry: buf.readUInt8(o + 39),
-      platform: buf.readUInt8(o + 42),
+      name: readString(buf, o + 7, 48),
+      yourTelemetry: buf.readUInt8(o + 55),
+      platform: buf.readUInt8(o + 57),
     })
   }
 

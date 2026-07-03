@@ -51,7 +51,12 @@ export function parsePacket(buf: Buffer, packetId?: number): ParsedPacket | null
     return { header, data: { _raw: true } }
   }
 
-  return parser(buf)
+  try {
+    return parser(buf)
+  } catch (err) {
+    console.error(`[packet-parser] Error parsing packet ${id} (${PACKET_NAMES[id] ?? 'unknown'}):`, err)
+    return null
+  }
 }
 
 export const PACKET_NAMES: Record<number, string> = {

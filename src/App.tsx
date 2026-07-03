@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TelemetryProvider, useTelemetry } from './context/TelemetryContext'
+import { UpdateBanner } from './components/UpdateBanner/UpdateBanner'
 import { Dashboard } from './components/Dashboard/Dashboard'
 import { SessionList } from './components/SessionPanel/SessionList'
 import { ExportPanel } from './components/Export/ExportPanel'
@@ -26,6 +27,7 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState<Tab>('live')
   const [currentSession, setCurrentSession] = useState<SessionInfo | null>(null)
   const [udpActive, setUdpActive] = useState(false)
+  const [udpError, setUdpError] = useState<string | null>(null)
   const [appVersion, setAppVersion] = useState('')
 
   useEffect(() => {
@@ -39,6 +41,17 @@ function AppContent() {
         document.documentElement.dataset.theme = settings.theme
       }
     })
+  }, [])
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      window.telemetria?.udpStatus().then((res: unknown) => {
+        const r = res as { listening: boolean; lastError?: string | null }
+        if (r.lastError) setUdpError(r.lastError)
+        if (!r.listening) setUdpActive(false)
+      }).catch(() => {})
+    }, 5000)
+    return () => clearInterval(interval)
   }, [])
 
   function handleThemeChange(theme: ThemeMode) {
@@ -60,6 +73,7 @@ function AppContent() {
       padding: '10px',
       gap: '8px',
     }}>
+      <UpdateBanner />
       <header style={{
         display: 'flex',
         alignItems: 'center',
@@ -133,6 +147,19 @@ function AppContent() {
           }}>
             {state.connected ? 'LIVE' : 'STANDBY'}
           </span>
+          {udpError && (
+            <span style={{
+              fontSize: '9px',
+              fontFamily: 'var(--font-mono)',
+              color: 'var(--accent-yellow)',
+              maxWidth: '200px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }} title={udpError}>
+              {udpError}
+            </span>
+          )}
           {state.live && (
             <span style={{
               fontSize: '10px',

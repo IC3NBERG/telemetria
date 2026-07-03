@@ -1,7 +1,7 @@
 import { HEADER_SIZE, parseHeader } from '../header'
 import type { ParsedPacket, CarSetupEntry } from '../types'
 
-const SETUP_SIZE = 42
+const SETUP_SIZE = 50
 
 export function parseCarSetups(buf: Buffer): ParsedPacket {
   const header = parseHeader(buf)

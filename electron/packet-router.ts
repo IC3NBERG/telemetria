@@ -1,4 +1,4 @@
-import { startListener } from './udp-listener'
+import { startListener, getLastError } from './udp-listener'
 import { rendererStream, raceAssistantEngine } from './main'
 import { sessionManager } from './session/manager'
 import { sendToWorker } from './ipc/handlers'
@@ -11,20 +11,37 @@ function getWindow(): BrowserWindow | null {
   return BrowserWindow.getAllWindows()[0] ?? null
 }
 
-export function registerPacketProcessing(): void {
-  startListener((buffer: Buffer, packetId: number) => {
-    const sessionUID = buffer.readBigUInt64LE(6).toString()
-    const frameId = buffer.readUInt32LE(18)
-    const overallFrameId = buffer.readUInt32LE(22)
-    const sessionTime = buffer.readFloatLE(14)
+let packetCallback: ((buffer: Buffer, packetId: number) => void) | null = null
 
-    const parsed = parsePacket(buffer, packetId)
-    if (!parsed) return
+function createPacketCallback(buffer: Buffer, packetId: number): void {
+  const sessionUID = buffer.readBigUInt64LE(6).toString()
+  const frameId = buffer.readUInt32LE(18)
+  const overallFrameId = buffer.readUInt32LE(22)
+  const sessionTime = buffer.readFloatLE(14)
 
-    console.log('Received packetId:', parsed.header.packetId, 'type:', PACKET_NAMES[parsed.header.packetId] ?? 'unknown')
+  const parsed = parsePacket(buffer, packetId)
+  if (!parsed) return
 
-    route(parsed, frameId, overallFrameId, sessionTime, sessionUID)
-  })
+  console.log('Received packetId:', parsed.header.packetId, 'type:', PACKET_NAMES[parsed.header.packetId] ?? 'unknown')
+
+  route(parsed, frameId, overallFrameId, sessionTime, sessionUID)
+}
+
+export function getPacketCallback(): ((buffer: Buffer, packetId: number) => void) | null {
+  if (!packetCallback) {
+    packetCallback = createPacketCallback
+  }
+  return packetCallback
+}
+
+export async function registerPacketProcessing(): Promise<void> {
+  packetCallback = createPacketCallback
+  try {
+    await startListener(packetCallback)
+  } catch (err) {
+    console.error('[packet-router] failed to start UDP listener:', err)
+    packetCallback = null
+  }
 }
 
 function route(
@@ -256,7 +273,6 @@ function handleCarStatus(
         tyre_compound_visual: car.visualTyreCompound,
         tyres_age_laps: car.tyresAgeLaps,
         vehicle_fia_flags: car.vehicleFiaFlags,
-        drs: car.drs,
       },
     })
   }

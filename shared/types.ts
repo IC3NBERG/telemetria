@@ -148,4 +148,5 @@ export const IPC_CHANNELS = {
   APP_GET_VERSION: 'app:getVersion',
   UPDATE_AVAILABLE: 'app:updateAvailable',
   UPDATE_DOWNLOADED: 'app:updateDownloaded',
+  UPDATE_QUIT_AND_INSTALL: 'app:quitAndInstall',
 } as const

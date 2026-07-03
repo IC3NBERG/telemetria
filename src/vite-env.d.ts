@@ -23,6 +23,7 @@ interface TelemetriaAPI {
   startUdp: () => Promise<unknown>
   stopUdp: () => Promise<unknown>
   udpStatus: () => Promise<unknown>
+  quitAndInstall: () => Promise<unknown>
 }
 
 interface Window {

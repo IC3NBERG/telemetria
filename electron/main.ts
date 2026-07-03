@@ -2,13 +2,12 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
 import { autoUpdater } from 'electron-updater'
 import { initDatabase, closeDatabase, isDbReady } from './database'
-import { registerIpcHandlers, sendToWorker } from './ipc/handlers'
-import { startListener, stopListener, isListening } from './udp-listener'
+import { registerIpcHandlers } from './ipc/handlers'
+import { startListener, stopListener, isListening, getLastError } from './udp-listener'
 import { sessionManager } from './session/manager'
 import { RendererStream } from './utils/renderer-stream'
 import { getSettings } from './settings/store'
-import { IPC_CHANNELS } from '../shared/types'
-import { registerPacketProcessing } from './packet-router'
+import { registerPacketProcessing, getPacketCallback } from './packet-router'
 import { RaceAssistantEngine } from './race-assistant'
 
 export const rendererStream = new RendererStream(25)
@@ -17,7 +16,20 @@ export const raceAssistantEngine = new RaceAssistantEngine()
 let mainWindow: BrowserWindow | null = null
 const isDev = process.argv.includes('--dev')
 
+const gotLock = app.requestSingleInstanceLock?.()
+if (gotLock === false) {
+  app.quit()
+}
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  }
+})
+
 function createWindow(): void {
+  if (!app.isReady()) return
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -81,12 +93,13 @@ async function initialize(): Promise<void> {
 
   ipcMain.handle(IPC_CHANNELS.UDP_START, async () => {
     if (!isListening()) {
-      await startListener()
+      const cb = getPacketCallback()
+      await startListener(cb ?? undefined)
     }
     rendererStream.start()
     raceAssistantEngine.start()
     sessionManager.startWatchdog()
-    return { status: 'started' }
+    return { status: 'started', lastError: getLastError() }
   })
 
   ipcMain.handle(IPC_CHANNELS.UDP_STOP, () => {
@@ -98,22 +111,30 @@ async function initialize(): Promise<void> {
   })
 
   ipcMain.handle(IPC_CHANNELS.UDP_STATUS, () => {
-    return { listening: isListening(), dbReady: isDbReady() }
+    return { listening: isListening(), dbReady: isDbReady(), lastError: getLastError() }
   })
 
-  registerPacketProcessing()
+  await registerPacketProcessing()
 
   setupAutoUpdater()
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_VERSION, () => {
     return app.getVersion()
   })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_QUIT_AND_INSTALL, () => {
+    autoUpdater.quitAndInstall()
+  })
 }
 
 app.whenReady().then(async () => {
-  createWindow()
-  await initialize()
-  console.log('[telemetria] ready')
+  try {
+    createWindow()
+    await initialize()
+    console.log('[telemetria] ready')
+  } catch (err) {
+    console.error('[telemetria] init failed:', err)
+  }
 })
 
 app.on('window-all-closed', async () => {

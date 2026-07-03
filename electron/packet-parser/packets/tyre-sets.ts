@@ -1,7 +1,7 @@
 import { HEADER_SIZE, parseHeader } from '../header'
 import type { ParsedPacket } from '../types'
 
-const TYRE_SET_SIZE = 9
+const TYRE_SET_SIZE = 10
 const MAX_TYRE_SETS = 20
 
 export function parseTyreSets(buf: Buffer): ParsedPacket {

@@ -3,12 +3,15 @@ import { readUInt8Array, readInt8Array } from '../utils'
 import type { ParsedPacket, MarshalZone, WeatherForecastSample } from '../types'
 
 const MARSHAL_ZONE_SIZE = 5
-const WEATHER_SAMPLE_SIZE = 9
+const WEATHER_SAMPLE_SIZE = 8
 const MAX_MARSHAL_ZONES = 21
 const MAX_WEATHER_SAMPLES = 64
 
 export function parseSession(buf: Buffer): ParsedPacket {
   const header = parseHeader(buf)
+  if (buf.length < 699) {
+    return { header, data: { _truncated: true } }
+  }
   let o = HEADER_SIZE
 
   const weather = buf.readUInt8(o)
@@ -71,10 +74,10 @@ export function parseSession(buf: Buffer): ParsedPacket {
   const pitStopRejoinPosition = buf.readUInt8(o + 16)
   o += 17
 
-  const gameMode = buf.readUInt8(o + 27)
-  const ruleSet = buf.readUInt8(o + 28)
-  const timeOfDay = buf.readUInt32LE(o + 29)
-  const sessionLength = buf.readUInt8(o + 33)
+  const gameMode = buf.readUInt8(o + 9)
+  const ruleSet = buf.readUInt8(o + 10)
+  const timeOfDay = buf.readUInt32LE(o + 11)
+  const sessionLength = buf.readUInt8(o + 15)
 
   return {
     header,
