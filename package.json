@@ -1,6 +1,7 @@
 {
   "name": "telemetria",
   "version": "0.1.0",
+  "author": "IC3NBERG",
   "description": "F1 2025 Telemetry Desktop App — live UDP parsing, persistence, race assistant",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -39,8 +40,13 @@
       "dist/**/*",
       "dist-electron/**/*"
     ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*"
+    ],
+    "npmRebuild": true,
     "mac": {
-      "target": "dmg"
+      "target": ["dmg"],
+      "identity": null
     },
     "win": {
       "target": "nsis"
