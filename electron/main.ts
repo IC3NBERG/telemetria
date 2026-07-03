@@ -1,0 +1,100 @@
+import { app, BrowserWindow, ipcMain } from 'electron'
+import path from 'path'
+import { initDatabase, closeDatabase, isDbReady } from './database'
+import { registerIpcHandlers, sendToWorker } from './ipc/handlers'
+import { startListener, stopListener, isListening } from './udp-listener'
+import { sessionManager } from './session/manager'
+import { RendererStream } from './utils/renderer-stream'
+import { getSettings } from './settings/store'
+import { IPC_CHANNELS } from '../shared/types'
+import { registerPacketProcessing } from './packet-router'
+import { RaceAssistantEngine } from './race-assistant'
+
+export const rendererStream = new RendererStream(25)
+export const raceAssistantEngine = new RaceAssistantEngine()
+
+let mainWindow: BrowserWindow | null = null
+const isDev = process.argv.includes('--dev')
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1024,
+    minHeight: 700,
+    title: 'Telemetria',
+    backgroundColor: '#0a0a0f',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  })
+
+  rendererStream.setWindow(mainWindow)
+  raceAssistantEngine.setWindow(mainWindow)
+  sessionManager.setWindow(mainWindow)
+
+  if (isDev) {
+    mainWindow.loadURL('http://localhost:5173')
+    mainWindow.webContents.openDevTools()
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+}
+
+async function initialize(): Promise<void> {
+  const settings = getSettings()
+  rendererStream.setHz(settings.rendererThrottleHz)
+  sessionManager.setSessionTimeout(settings.sessionTimeoutSeconds)
+
+  await initDatabase()
+
+  registerIpcHandlers()
+
+  ipcMain.handle(IPC_CHANNELS.UDP_START, async () => {
+    if (isListening()) return { status: 'already_running' }
+    await startListener()
+    rendererStream.start()
+    raceAssistantEngine.start()
+    sessionManager.startWatchdog()
+    return { status: 'started' }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UDP_STOP, () => {
+    stopListener()
+    rendererStream.stop()
+    raceAssistantEngine.stop()
+    sessionManager.stopWatchdog()
+    return { status: 'stopped' }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UDP_STATUS, () => {
+    return { listening: isListening(), dbReady: isDbReady() }
+  })
+
+  registerPacketProcessing()
+}
+
+app.whenReady().then(async () => {
+  createWindow()
+  await initialize()
+  console.log('[telemetria] ready')
+})
+
+app.on('window-all-closed', async () => {
+  stopListener()
+  sessionManager.endSession()
+  rendererStream.stop()
+  await closeDatabase()
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+})

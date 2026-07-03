@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-electron/
+release/
+*.f1telemetry
+.env
+.DS_Store
