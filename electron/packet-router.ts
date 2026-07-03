@@ -44,7 +44,7 @@ function route(
       handleMotion(data, frameId, overallFrameId, sessionTime, playerCarIndex)
       break
     case 1:
-      handleSession(data, frameId, sessionTime)
+      handleSession(data, frameId, sessionTime, sessionUID)
       break
     case 2:
       handleLapData(data)
@@ -81,12 +81,11 @@ function route(
   }
 }
 
-function handleSession(data: Record<string, unknown>, frameId: number, sessionTime: number): void {
-  const newUID = String(data.m_sessionUID ?? '')
-  if (newUID !== sessionManager.getCurrentSessionUID()) {
+function handleSession(data: Record<string, unknown>, frameId: number, sessionTime: number, sessionUID: string): void {
+  if (sessionUID !== sessionManager.getCurrentSessionUID()) {
     raceAssistantEngine.reset()
   }
-  sessionManager.handleSessionPacket(data, frameId, sessionTime)
+  sessionManager.handleSessionPacket(data, frameId, sessionTime, sessionUID)
 }
 
 function handleCarTelemetry(

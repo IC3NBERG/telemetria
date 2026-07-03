@@ -53,10 +53,8 @@ export class SessionManager {
     return this.currentSessionUID
   }
 
-  handleSessionPacket(sessionData: Record<string, unknown>, frameId: number, sessionTime: number): void {
+  handleSessionPacket(sessionData: Record<string, unknown>, frameId: number, sessionTime: number, sessionUID: string): void {
     this.lastHeartbeat = Date.now()
-
-    const sessionUID = String(sessionData.m_sessionUID ?? '')
 
     if (sessionUID === this.currentSessionUID) {
       this.updateSessionMeta(sessionData)
@@ -66,7 +64,7 @@ export class SessionManager {
     const now = new Date().toISOString()
 
     const existing = dbGet(
-      'SELECT id, status FROM sessions WHERE session_uid = ?',
+      'SELECT id, status FROM sessions WHERE session_uid = @session_uid',
       { session_uid: sessionUID },
     ) as { id: number; status: string } | null
 
@@ -78,14 +76,14 @@ export class SessionManager {
     }
 
     if (existing && existing.status === 'interrupted') {
-      dbQuery('UPDATE sessions SET status = ? WHERE id = ?', { status: 'live', id: existing.id })
+      dbQuery('UPDATE sessions SET status = @status WHERE id = @id', { status: 'live', id: existing.id })
       this.currentSessionId = existing.id
       this.currentSessionUID = sessionUID
       this.emitSessionUpdate()
       return
     }
 
-    const sessionType = (sessionData.m_sessionType as number) ?? 0
+    const sessionType = (sessionData.sessionType as number) ?? 0
     const sessionLabel = SESSION_TYPE_LABELS[sessionType] ?? 'Unknown'
 
     const result = dbQuery(
@@ -95,24 +93,30 @@ export class SessionManager {
         formula, safety_car_status, network_game,
         season_link_identifier, weekend_link_identifier, session_link_identifier,
         status, start_time
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?)`,
+      ) VALUES (
+        @session_uid, @session_type, @session_type_label, @track_id, @track_length,
+        @weather, @air_temp, @track_temp, @total_laps, @session_duration,
+        @formula, @safety_car_status, @network_game,
+        @season_link_identifier, @weekend_link_identifier, @session_link_identifier,
+        'live', @start_time
+      )`,
       {
         session_uid: sessionUID,
         session_type: sessionType,
         session_type_label: sessionLabel,
-        track_id: sessionData.m_trackId ?? -1,
-        track_length: sessionData.m_trackLength ?? 0,
-        weather: sessionData.m_weather ?? 0,
-        air_temp: sessionData.m_airTemperature ?? 0,
-        track_temp: sessionData.m_trackTemperature ?? 0,
-        total_laps: sessionData.m_totalLaps ?? 0,
-        session_duration: sessionData.m_sessionDuration ?? 0,
-        formula: sessionData.m_formula ?? 0,
-        safety_car_status: sessionData.m_safetyCarStatus ?? 0,
-        network_game: sessionData.m_networkGame ?? 0,
-        season_link_identifier: sessionData.m_seasonLinkIdentifier ?? 0,
-        weekend_link_identifier: sessionData.m_weekendLinkIdentifier ?? 0,
-        session_link_identifier: sessionData.m_sessionLinkIdentifier ?? 0,
+        track_id: sessionData.trackId ?? -1,
+        track_length: sessionData.trackLength ?? 0,
+        weather: sessionData.weather ?? 0,
+        air_temp: sessionData.airTemperature ?? 0,
+        track_temp: sessionData.trackTemperature ?? 0,
+        total_laps: sessionData.totalLaps ?? 0,
+        session_duration: sessionData.sessionDuration ?? 0,
+        formula: sessionData.formula ?? 0,
+        safety_car_status: sessionData.safetyCarStatus ?? 0,
+        network_game: sessionData.networkGame ?? 0,
+        season_link_identifier: sessionData.seasonLinkIdentifier ?? 0,
+        weekend_link_identifier: sessionData.weekendLinkIdentifier ?? 0,
+        session_link_identifier: sessionData.sessionLinkIdentifier ?? 0,
         start_time: now,
       },
     ) as { lastInsertRowid: number }
@@ -130,16 +134,16 @@ export class SessionManager {
     if (!this.currentSessionId) return
     dbQuery(
       `UPDATE sessions SET
-        weather = ?, air_temp = ?, track_temp = ?,
-        total_laps = ?, session_duration = ?, safety_car_status = ?
-      WHERE id = ?`,
+        weather = @weather, air_temp = @air_temp, track_temp = @track_temp,
+        total_laps = @total_laps, session_duration = @session_duration, safety_car_status = @safety_car_status
+      WHERE id = @id`,
       {
-        weather: sessionData.m_weather ?? 0,
-        air_temp: sessionData.m_airTemperature ?? 0,
-        track_temp: sessionData.m_trackTemperature ?? 0,
-        total_laps: sessionData.m_totalLaps ?? 0,
-        session_duration: sessionData.m_sessionDuration ?? 0,
-        safety_car_status: sessionData.m_safetyCarStatus ?? 0,
+        weather: sessionData.weather ?? 0,
+        air_temp: sessionData.airTemperature ?? 0,
+        track_temp: sessionData.trackTemperature ?? 0,
+        total_laps: sessionData.totalLaps ?? 0,
+        session_duration: sessionData.sessionDuration ?? 0,
+        safety_car_status: sessionData.safetyCarStatus ?? 0,
         id: this.currentSessionId,
       },
     )
@@ -150,7 +154,7 @@ export class SessionManager {
     const elapsed = Date.now() - this.lastHeartbeat
     if (elapsed > this.timeoutSeconds * 1000) {
       console.log(`[session] timeout (${elapsed}ms) — marking session ${this.currentSessionId} as interrupted`)
-      dbQuery('UPDATE sessions SET status = ?, end_time = ? WHERE id = ?', {
+      dbQuery('UPDATE sessions SET status = @status, end_time = @end_time WHERE id = @id', {
         status: 'interrupted',
         end_time: new Date().toISOString(),
         id: this.currentSessionId,
@@ -163,7 +167,7 @@ export class SessionManager {
 
   endSession(reason = 'finished'): void {
     if (!this.currentSessionId) return
-    dbQuery('UPDATE sessions SET status = ?, end_time = ? WHERE id = ?', {
+    dbQuery('UPDATE sessions SET status = @status, end_time = @end_time WHERE id = @id', {
       status: reason,
       end_time: new Date().toISOString(),
       id: this.currentSessionId,
@@ -175,17 +179,18 @@ export class SessionManager {
 
   getSessionMeta(): Record<string, unknown> | null {
     if (!this.currentSessionId) return null
-    return dbGet('SELECT * FROM sessions WHERE id = ?', { id: this.currentSessionId }) as Record<string, unknown> | null
+    return dbGet('SELECT * FROM sessions WHERE id = @id', { id: this.currentSessionId }) as Record<string, unknown> | null
   }
 
   private emitSessionStarted(sessionData: Record<string, unknown>): void {
     if (!this.window || this.window.isDestroyed()) return
+    const sessionType = (sessionData.sessionType as number) ?? 0
     this.window.webContents.send(IPC_CHANNELS.SESSION_STARTED, {
       sessionId: this.currentSessionId,
       sessionUID: this.currentSessionUID,
-      sessionType: sessionData.m_sessionType,
-      sessionTypeLabel: SESSION_TYPE_LABELS[(sessionData.m_sessionType as number) ?? 0] ?? 'Unknown',
-      trackId: sessionData.m_trackId,
+      sessionType,
+      sessionTypeLabel: SESSION_TYPE_LABELS[sessionType] ?? 'Unknown',
+      trackId: sessionData.trackId,
     })
   }
 
