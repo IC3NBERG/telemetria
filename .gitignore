@@ -2,6 +2,16 @@ node_modules/
 dist/
 dist-electron/
 release/
+electron/
+src/
+shared/
+tools/
+scripts/
+resources/
 *.f1telemetry
 .env
 .DS_Store
+telemetria.db
+telemetria.db-wal
+telemetria.db-shm
+_exports/
