@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telemetria F1 2025</title>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary: #0a0e14;
+  --bg-secondary: #111820;
+  --bg-card: #141c28;
+  --bg-input: #1a2535;
+  --border: #1e2d3d;
+  --text-primary: #e0e8f0;
+  --text-secondary: #8899aa;
+  --accent: #00d4aa;
+  --accent-dim: #009977;
+  --red: #ff3355;
+  --orange: #ff8800;
+  --yellow: #ffcc00;
+  --green: #00e676;
+  --blue: #448aff;
+  --purple: #bb86fc;
+  --font: 'SF Mono','Fira Code','JetBrains Mono',monospace;
+  --font-display: 'Inter','SF Pro Display',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--bg-primary);color:var(--text-primary);
+  font-family:var(--font);font-size:13px;overflow-x:hidden;
+}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg-secondary)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent-dim)}
+header{
+  background:linear-gradient(135deg,#0d1520 0%,#162030 100%);
+  border-bottom:1px solid var(--border);
+  padding:10px 24px;display:flex;align-items:center;gap:16px;
+  position:sticky;top:0;z-index:100;
+}
+header h1{
+  font-family:var(--font-display);font-size:18px;font-weight:700;
+  letter-spacing:3px;color:var(--accent);
+}
+header .badge{
+  font-size:10px;background:var(--accent-dim);color:#000;padding:2px 8px;border-radius:4px;font-weight:600;
+}
+header .ip-info{
+  margin-left:auto;font-size:11px;color:var(--text-secondary);
+  display:flex;align-items:center;gap:8px;
+}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.status-dot.live{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.stopped{background:var(--red);box-shadow:0 0 8px var(--red)}
+.tabs{
+  display:flex;background:var(--bg-secondary);border-bottom:1px solid var(--border);
+  padding:0 24px;gap:4px;
+}
+.tab-btn{
+  background:none;border:none;color:var(--text-secondary);font-family:var(--font);
+  font-size:12px;padding:10px 16px;cursor:pointer;border-bottom:2px solid transparent;
+  transition:all .15s;letter-spacing:1px;
+}
+.tab-btn:hover{color:var(--text-primary)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-btn.hidden{display:none}
+.main-content{flex:1;overflow-y:auto;padding:20px;height:calc(100vh - 90px)}
+.card{
+  background:var(--bg-card);border:1px solid var(--border);border-radius:8px;
+  padding:16px;margin-bottom:12px;
+}
+.card-title{
+  font-size:10px;text-transform:uppercase;letter-spacing:1.5px;
+  color:var(--text-secondary);margin-bottom:8px;
+}
+.card-body{font-size:12px}
+.dashboard-grid{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;
+}
+.col-span-2{grid-column:span 2}
+.col-span-3{grid-column:span 3}
+.speed-display{text-align:center;padding:24px 16px}
+.speed-value{
+  font-size:80px;font-weight:700;font-family:var(--font-display);
+  line-height:1;letter-spacing:-2px;
+}
+.speed-unit{font-size:18px;color:var(--text-secondary);margin-left:4px}
+.speed-gear{
+  font-size:48px;font-weight:700;font-family:var(--font-display);
+  margin-top:4px;
+}
+.speed-rpm{font-size:16px;color:var(--orange);margin-top:2px}
+.bar-container{margin:8px 0}
+.bar-label{display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary);margin-bottom:2px}
+.bar-track{height:24px;background:var(--bg-secondary);border-radius:4px;overflow:hidden;position:relative}
+.bar-fill{
+  height:100%;border-radius:4px;transition:width .08s ease;
+  display:flex;align-items:center;justify-content:flex-end;padding-right:6px;
+  font-size:10px;font-weight:600;min-width:0;
+}
+.bar-fill.throttle{background:linear-gradient(90deg,#00c853,#00e676)}
+.bar-fill.brake{background:linear-gradient(90deg,#d50000,#ff1744)}
+.bar-fill.steer{background:linear-gradient(90deg,#2979ff,#448aff)}
+.bar-fill.fuel{background:linear-gradient(90deg,#ff6f00,#ffab00)}
+.bar-fill.ers{background:linear-gradient(90deg,#7c4dff,#b388ff)}
+.indicator-row{display:flex;gap:8px;flex-wrap:wrap}
+.indicator{
+  flex:1;min-width:80px;background:var(--bg-secondary);border-radius:6px;
+  padding:8px 10px;text-align:center;
+}
+.indicator .label{font-size:9px;text-transform:uppercase;color:var(--text-secondary);letter-spacing:1px}
+.indicator .value{font-size:16px;font-weight:600;margin-top:2px}
+.indicator .value.drs-on{color:var(--green)}
+.indicator .value.drs-off{color:var(--text-secondary)}
+.tyre-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tyre-corner{
+  padding:6px;border-radius:4px;background:var(--bg-secondary);text-align:center;
+  font-size:10px;
+}
+.tyre-corner .corner{font-size:9px;color:var(--text-secondary);text-transform:uppercase}
+.tyre-corner .temp{font-size:11px;font-weight:600}
+.tyre-corner .wear{font-size:10px;margin-top:1px}
+.wear-bar{height:3px;background:var(--bg-primary);border-radius:2px;margin-top:2px;overflow:hidden}
+.wear-fill{height:100%;border-radius:2px;transition:width .3s}
+.lap-time-display{text-align:center}
+.lap-time-value{font-size:28px;font-weight:700;font-family:var(--font-display)}
+.lap-time-label{font-size:10px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px}
+.lap-delta{font-size:16px;font-family:var(--font-display)}
+.lap-delta.positive{color:var(--red)}
+.lap-delta.negative{color:var(--green)}
+.lap-delta.best{color:var(--purple)}
+.chart-container{height:100px;margin-top:8px}
+.chart-sm{height:60px;margin-top:4px}
+.session-item{
+  padding:10px 12px;background:var(--bg-secondary);border-radius:6px;
+  margin-bottom:6px;cursor:pointer;transition:background .15s;
+  border:1px solid transparent;
+}
+.session-item:hover{background:var(--bg-input)}
+.session-item.active{border-color:var(--accent)}
+.session-item .s-type{font-weight:600;font-size:12px}
+.session-item .s-meta{font-size:10px;color:var(--text-secondary);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+.session-item .s-status{font-size:9px;padding:1px 6px;border-radius:3px;font-weight:600}
+.s-status.live{background:rgba(0,230,118,.2);color:var(--green)}
+.s-status.interrupted{background:rgba(255,51,85,.2);color:var(--red)}
+.s-status.finished{background:rgba(68,138,255,.2);color:var(--blue)}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary);margin-bottom:4px}
+.form-group select,.form-group input,.form-group textarea{
+  width:100%;padding:8px 10px;background:var(--bg-input);border:1px solid var(--border);
+  border-radius:4px;color:var(--text-primary);font-family:var(--font);font-size:12px;
+}
+.form-group select:focus,.form-group input:focus{border-color:var(--accent);outline:none}
+.form-group.checkbox label{display:inline;font-size:12px;text-transform:none;letter-spacing:0;cursor:pointer}
+.form-group.checkbox input[type=checkbox]{width:auto;margin-right:6px}
+.checkbox-group{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.btn{
+  padding:8px 20px;border:none;border-radius:4px;font-family:var(--font);
+  font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;
+}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{background:var(--accent-dim)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#cc0022}
+.btn-secondary{background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--border)}
+.btn-sm{padding:4px 12px;font-size:10px}
+.advice-card{
+  padding:8px 10px;border-radius:6px;margin-bottom:6px;
+  font-size:11px;line-height:1.4;
+  border-left:3px solid;
+}
+.advice-card.critical{background:rgba(255,51,85,.15);border-color:var(--red)}
+.advice-card.warning{background:rgba(255,136,0,.15);border-color:var(--orange)}
+.advice-card.info{background:rgba(0,212,170,.1);border-color:var(--accent)}
+.advice-card .adv-title{font-weight:600}
+.advice-card .adv-detail{font-size:10px;color:var(--text-secondary);margin-top:2px}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.lap-list{display:flex;flex-wrap:wrap;gap:4px;max-height:120px;overflow-y:auto;padding:4px 0}
+.lap-chip{
+  padding:3px 10px;background:var(--bg-secondary);border:1px solid var(--border);
+  border-radius:4px;font-size:11px;cursor:pointer;transition:all .15s;
+}
+.lap-chip:hover{border-color:var(--accent)}
+.lap-chip.selected{background:var(--accent);color:#000;border-color:var(--accent)}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.help-text{font-size:11px;color:var(--text-secondary);margin-top:8px;line-height:1.6}
+.help-text code{color:var(--accent);background:var(--bg-input);padding:1px 4px;border-radius:2px}
+/* Damage widget */
+.damage-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px}
+.damage-item{padding:6px;background:var(--bg-secondary);border-radius:4px;text-align:center;font-size:10px}
+.damage-item .d-label{font-size:8px;text-transform:uppercase;color:var(--text-secondary)}
+.damage-item .d-value{font-size:13px;font-weight:600}
+.damage-item.critical{background:rgba(255,51,85,.2)}
+.damage-item.warning{background:rgba(255,136,0,.2)}
+.damage-item.fault{background:rgba(255,204,0,.15)}
+/* Race assistant panel */
+.race-panel{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px}
+.race-panel h3{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--text-secondary);margin-bottom:8px}
+.race-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Large standings for race mode */
+.standings-large{font-size:13px}
+.standings-large table{width:100%;border-collapse:collapse}
+.standings-large th{text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;color:var(--text-secondary);border-bottom:1px solid var(--border)}
+.standings-large td{padding:6px 8px;border-bottom:1px solid var(--border)}
+.standings-large .player-row td{color:var(--accent);font-weight:600}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.pulse{animation:pulse 1.5s infinite}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .2s ease}
+@media(max-width:900px){.dashboard-grid,.race-grid{grid-template-columns:1fr 1fr}.checkbox-group{grid-template-columns:1fr}}
+@media(max-width:600px){.dashboard-grid,.race-grid{grid-template-columns:1fr}.damage-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>TELEMETRIA</h1>
+  <span class="badge">F1 2025</span>
+  <div class="ip-info">
+    <span id="statusDot" class="status-dot stopped"></span>
+    <span id="statusText">STANDBY</span>
+    <span id="ipDisplay">—</span>
+  </div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button class="tab-btn active" data-tab="dashboard">LIVE</button>
+  <button class="tab-btn hidden" data-tab="race">RACE</button>
+  <button class="tab-btn" data-tab="sessions">SESSIONI</button>
+  <button class="tab-btn" data-tab="export">ESPORTA</button>
+  <button class="tab-btn" data-tab="settings">IMPOSTAZIONI</button>
+</div>
+
+<div class="main-content">
+
+  <!-- ======== DASHBOARD ======== -->
+  <div class="tab-content active" id="tab-dashboard">
+    <div class="dashboard-grid">
+
+      <!-- Speed -->
+      <div class="card">
+        <div class="speed-display">
+          <div><span class="speed-value" id="speedVal">0</span><span class="speed-unit">km/h</span></div>
+          <div class="speed-gear" id="gearVal">N</div>
+          <div class="speed-rpm" id="rpmVal">0 RPM</div>
+        </div>
+        <div class="indicator-row" style="margin-top:8px">
+          <div class="indicator"><div class="label">DRS</div><div class="value" id="drsVal">OFF</div></div>
+          <div class="indicator"><div class="label">POS</div><div class="value" id="posVal">—</div></div>
+          <div class="indicator"><div class="label">GIRO</div><div class="value" id="lapNum">—</div></div>
+        </div>
+      </div>
+
+      <!-- Throttle/Brake/Steer + Speed Chart -->
+      <div class="card">
+        <div class="card-title">Input</div>
+        <div class="bar-container">
+          <div class="bar-label"><span>ACCELERATORE</span><span id="throttleLabel">0%</span></div>
+          <div class="bar-track"><div class="bar-fill throttle" id="throttleBar" style="width:0%"></div></div>
+        </div>
+        <div class="bar-container">
+          <div class="bar-label"><span>FRENO</span><span id="brakeLabel">0%</span></div>
+          <div class="bar-track"><div class="bar-fill brake" id="brakeBar" style="width:0%"></div></div>
+        </div>
+        <div class="bar-container">
+          <div class="bar-label"><span>STERZO</span><span id="steerLabel">0°</span></div>
+          <div class="bar-track"><div class="bar-fill steer" id="steerBar" style="width:50%"></div></div>
+        </div>
+        <div class="chart-container"><canvas id="speedHistoryChart"></canvas></div>
+      </div>
+
+      <!-- Lap + Tyres -->
+      <div class="card">
+        <div class="card-title">Giro</div>
+        <div class="lap-time-display">
+          <div class="lap-time-label">Ultimo giro</div>
+          <div class="lap-time-value" id="lastLapTime">—</div>
+          <div class="lap-delta" id="lapDelta"></div>
+          <div style="margin-top:8px;display:flex;justify-content:space-around;font-size:11px">
+            <span><span class="lap-time-label">S1</span> <span id="s1Val">—</span></span>
+            <span><span class="lap-time-label">S2</span> <span id="s2Val">—</span></span>
+            <span><span class="lap-time-label">S3</span> <span id="s3Val">—</span></span>
+          </div>
+        </div>
+        <div class="card-title" style="margin-top:12px">Gomme</div>
+        <div id="tyreInfo" style="font-size:11px;color:var(--text-secondary);margin-bottom:6px">—</div>
+        <div class="tyre-grid" id="tyreGrid"></div>
+      </div>
+
+      <!-- Fuel & ERS -->
+      <div class="card">
+        <div class="card-title">Carburante &amp; ERS</div>
+        <div class="bar-container">
+          <div class="bar-label"><span>CARBURANTE</span><span id="fuelLabel">0.0 L</span></div>
+          <div class="bar-track"><div class="bar-fill fuel" id="fuelBar" style="width:0%"></div></div>
+        </div>
+        <div class="bar-container">
+          <div class="bar-label"><span>ERS</span><span id="ersLabel">0.0 MJ</span></div>
+          <div class="bar-track"><div class="bar-fill ers" id="ersBar" style="width:0%"></div></div>
+        </div>
+        <div class="indicator-row" style="margin-top:6px">
+          <div class="indicator"><div class="label">Giri carb.</div><div class="value" id="fuelLaps">—</div></div>
+          <div class="indicator"><div class="label">Modalità ERS</div><div class="value" id="ersMode">—</div></div>
+          <div class="indicator"><div class="label">Gomma età</div><div class="value" id="tyreAge">—</div></div>
+        </div>
+      </div>
+
+      <!-- Brake Temp Chart -->
+      <div class="card">
+        <div class="card-title">Temp. Freni (anteriore / posteriore)</div>
+        <div class="chart-container"><canvas id="brakeTempChart"></canvas></div>
+      </div>
+
+      <!-- Info sessione -->
+      <div class="card col-span-2">
+        <div class="card-title">Sessione</div>
+        <div class="indicator-row">
+          <div class="indicator"><div class="label">Tipo</div><div class="value" id="sessionType">—</div></div>
+          <div class="indicator"><div class="label">Tracciato</div><div class="value" id="trackName">—</div></div>
+          <div class="indicator"><div class="label">Meteo</div><div class="value" id="weatherVal">—</div></div>
+          <div class="indicator"><div class="label">Aria/Pista</div><div class="value" id="tempVal">—°C / —°C</div></div>
+        </div>
+      </div>
+
+      <!-- Damage -->
+      <div class="card">
+        <div class="card-title">Danni</div>
+        <div class="damage-grid" id="damageGrid"></div>
+        <div id="faultDisplay" style="font-size:10px;margin-top:6px;color:var(--yellow)"></div>
+      </div>
+
+      <!-- Standings -->
+      <div class="card col-span-3">
+        <div class="card-title">Classifica live</div>
+        <div id="standingsTable" style="font-size:11px;max-height:160px;overflow-y:auto">In attesa dati...</div>
+      </div>
+
+      <!-- Race Assistant Compact -->
+      <div class="card col-span-3">
+        <div class="card-title">Race Assistant</div>
+        <div id="adviceContainer">
+          <div style="color:var(--text-secondary);font-size:11px">In attesa di dati telemetria...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======== RACE MODE ======== -->
+  <div class="tab-content" id="tab-race">
+    <div class="race-grid">
+      <div class="race-panel" style="grid-column:span 2">
+        <h3>Classifica</h3>
+        <div id="standingsLarge" class="standings-large">In attesa dati...</div>
+      </div>
+      <div class="race-panel">
+        <h3>Race Assistant</h3>
+        <div id="raceAdviceContainer" style="max-height:400px;overflow-y:auto">
+          <div style="color:var(--text-secondary);font-size:11px">In attesa dati...</div>
+        </div>
+      </div>
+      <div class="race-panel">
+        <h3>Strategia</h3>
+        <div id="raceStrategy" style="font-size:11px;color:var(--text-secondary)">
+          <div id="raceFuelInfo">Carburante: —</div>
+          <div id="raceTyreInfo">Gomme: —</div>
+          <div id="racePitWindow">Finestra pit: —</div>
+          <div id="raceDamages">Danni: —</div>
+        </div>
+      </div>
+      <div class="race-panel">
+        <h3>Consumo carburante</h3>
+        <div class="chart-sm"><canvas id="raceFuelChart"></canvas></div>
+      </div>
+      <div class="race-panel">
+        <h3>Degrado gomme</h3>
+        <div class="chart-sm"><canvas id="raceWearChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== SESSIONI ======== -->
+  <div class="tab-content" id="tab-sessions">
+    <div class="card">
+      <div class="card-title">Sessioni salvate</div>
+      <div id="sessionList"></div>
+    </div>
+    <div class="card" id="sessionDetail" style="display:none">
+      <div class="card-title">Dettaglio giri</div>
+      <div style="margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-danger btn-sm" id="deleteSessionBtn">Elimina sessione</button>
+        <button class="btn btn-primary btn-sm" id="exportSelectedBtn" style="display:none">Esporta selezionati</button>
+        <span id="selectedCount" style="font-size:11px;color:var(--text-secondary)"></span>
+      </div>
+      <div style="overflow-x:auto"><div id="lapsTable"></div></div>
+    </div>
+  </div>
+
+  <!-- ======== ESPORTA ======== -->
+  <div class="tab-content" id="tab-export">
+    <div class="card">
+      <div class="card-title">Esporta dati telemetria</div>
+      <div class="form-group">
+        <label>Sessione</label>
+        <select id="exportSession"></select>
+      </div>
+      <div class="form-group">
+        <label>Macchina (indice)</label>
+        <input type="number" id="exportCarIndex" value="0" min="0" max="21">
+      </div>
+      <div class="form-group">
+        <label>Giri da esportare (lascia vuoto = tutti)</label>
+        <div class="lap-list" id="exportLapList"></div>
+        <input type="text" id="exportLapInput" placeholder="es. 1-5,7,10" style="margin-top:6px;font-size:11px">
+      </div>
+      <div class="form-group">
+        <label>Formato</label>
+        <select id="exportFormat"><option value="json">JSON</option><option value="csv">CSV</option></select>
+      </div>
+      <div class="form-group">
+        <label>Gruppi di dati da includere</label>
+        <div class="checkbox-group">
+          <div class="form-group checkbox"><label><input type="checkbox" id="grpBase" checked> Telemetria base (velocità, RPM, marcia, input, DRS)</label></div>
+          <div class="form-group checkbox"><label><input type="checkbox" id="grpVehicle" checked> Stato vettura (carburante, ERS, gomme, temperature)</label></div>
+          <div class="form-group checkbox"><label><input type="checkbox" id="grpDamage" checked> Danni (usura gomme, danni componenti, fault)</label></div>
+          <div class="form-group checkbox"><label><input type="checkbox" id="grpLap" checked> Dati giro (tempi, settori, posizione)</label></div>
+        </div>
+      </div>
+      <div class="form-group checkbox">
+        <label><input type="checkbox" id="exportAiSummary" checked> Includi riepilogo AI (metadati, analisi consumo/degrado)</label>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary" id="exportBtn">Anteprima</button>
+        <button class="btn btn-secondary" id="exportDownloadBtn">Genera file e scarica</button>
+      </div>
+      <div id="exportResult" style="margin-top:12px;display:none">
+        <textarea id="exportOutput" rows="10" style="width:100%;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text-primary);font-family:var(--font);font-size:11px;padding:8px" readonly></textarea>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="btn btn-primary btn-sm" id="copyExportBtn">Copia</button>
+          <button class="btn btn-secondary btn-sm" id="downloadExportLink" style="display:none">Scarica file</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== IMPOSTAZIONI ======== -->
+  <div class="tab-content" id="tab-settings">
+    <div class="card settings-grid">
+      <div>
+        <div class="card-title">Connessione UDP</div>
+        <div class="form-group"><label>Porta di ascolto</label><input type="number" id="settingsPort" value="20777"></div>
+        <div class="form-group"><label>IP locale (configura su Xbox)</label><input type="text" id="settingsIp" readonly></div>
+        <button class="btn btn-primary" id="saveSettingsBtn">Salva e riavvia listener</button>
+      </div>
+      <div>
+        <div class="card-title">Tema</div>
+        <div class="form-group"><label>Tema</label><select id="settingsTheme"><option value="dark">Dark</option></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Come connettersi</div>
+      <div class="help-text">
+        <strong>Su Xbox:</strong><br>
+        1. Avvia F1 2025<br>
+        2. Vai a Impostazioni → Telemetria<br>
+        3. Attiva "UDP Telemetry"<br>
+        4. Imposta "UDP IP Address" = <strong id="helpIp">[IP locale]</strong><br>
+        5. Imposta "UDP Port" = <strong id="helpPort">20777</strong><br>
+        6. Imposta "Send Rate" = 60 Hz (o 120 Hz)<br>
+        7. Imposta "UDP Format" = 2025<br><br>
+        L'app ascolta su <code>0.0.0.0:20777</code> automaticamente.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const socket = io({ transports: ['websocket', 'polling'] });
+const ERS_MODES = {0:'None',1:'Medium',2:'Hotlap',3:'Overtake',4:'Harvest'};
+const GEARS = {0:'R',1:'N',2:'1',3:'2',4:'3',5:'4',6:'5',7:'6',8:'7',9:'8'};
+const TYRE_NAMES = {
+  16:'C5 (Soft)',17:'C4 (Medium)',18:'C3 (Hard)',
+  19:'C2 (Hard+)',20:'C1 (Hard++)',21:'C0 (Hard+++)',
+  7:'Inter',8:'Wet',9:'Classic Dry',10:'Classic Wet',
+};
+
+let sessionIdMap = {};
+let selectedLapsForExport = new Set();
+let speedHistory = [], brakeTempHistory = [];
+const MAX_HISTORY = 300;
+let speedChart = null, brakeChart = null, raceFuelChart = null, raceWearChart = null;
+let currentSessionType = 0;
+let selectedLapNums = new Set();
+
+// ── Helpers ──────────────────────────────────────────────
+function fmtMs(ms){
+  if(!ms||ms<=0)return '—';
+  const m=Math.floor(ms/60000),s=((ms%60000)/1000).toFixed(3);
+  return m>0?`${m}:${s.padStart(6,'0')}`:`${s}s`;
+}
+function fmtSector(msPart, minPart){
+  if(!msPart&&!minPart)return '—';
+  return fmtMs(msPart + (minPart||0)*60000);
+}
+function pct(v){return Math.min(100,Math.max(0,v))}
+function getTyreName(c){return TYRE_NAMES[c]||`Cmpd ${c}`;}
+
+// ── Tabs ─────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    if(btn.classList.contains('hidden'))return;
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='sessions')loadSessions();
+    if(btn.dataset.tab==='export'){loadExportSessions();loadExportLapSelector([]);}
+  });
+});
+
+function switchTab(name){
+  const btn=document.querySelector(`.tab-btn[data-tab="${name}"]`);
+  if(btn&&!btn.classList.contains('hidden'))btn.click();
+}
+
+// ── Socket events ────────────────────────────────────────
+socket.on('connect',()=>console.log('Socket connesso'));
+
+socket.on('config',(cfg)=>{
+  document.getElementById('ipDisplay').textContent = `${cfg.localIp}:${cfg.port}`;
+  document.getElementById('settingsIp').value = cfg.localIp;
+  document.getElementById('settingsPort').value = cfg.port||20777;
+  document.getElementById('helpIp').textContent = cfg.localIp;
+  document.getElementById('helpPort').textContent = cfg.port||20777;
+  if(cfg.connected){
+    document.getElementById('statusDot').className='status-dot live';
+    document.getElementById('statusText').textContent='LIVE';
+  }
+});
+
+socket.on('telemetry',(d)=>{
+  if(!d)return;
+  currentSessionType = d.sessionType||0;
+
+  // Show/hide RACE tab based on session type
+  const raceTab=document.querySelector('.tab-btn[data-tab="race"]');
+  const isRace = d.sessionType>=16;
+  if(isRace){
+    raceTab.classList.remove('hidden');
+    // If currently on dashboard, suggest switch but don't force
+  }else{
+    raceTab.classList.add('hidden');
+    if(raceTab.classList.contains('active'))switchTab('dashboard');
+  }
+
+  // Speed
+  const speed = d.speed||0;
+  document.getElementById('speedVal').textContent = speed;
+  document.getElementById('speedVal').style.color = speed>280?'var(--red)':speed>200?'var(--orange)':speed>100?'var(--yellow)':'var(--green)';
+  const gear = d.gear!==undefined&&d.gear!==null?GEARS[d.gear]||d.gear:'N';
+  document.getElementById('gearVal').textContent = gear;
+  document.getElementById('gearVal').style.color = d.gear>6?'var(--red)':'var(--accent)';
+  document.getElementById('rpmVal').textContent = (d.rpm||0).toLocaleString()+' RPM';
+  document.getElementById('rpmVal').style.color = d.rpm>12000?'var(--red)':d.rpm>10000?'var(--orange)':'var(--orange)';
+
+  // Throttle/Brake/Steer
+  const tc=pct(d.throttle*100||0),bk=pct(d.brake*100||0);
+  document.getElementById('throttleLabel').textContent = tc.toFixed(0)+'%';
+  document.getElementById('throttleBar').style.width = tc+'%';
+  document.getElementById('brakeLabel').textContent = bk.toFixed(0)+'%';
+  document.getElementById('brakeBar').style.width = bk+'%';
+  const steer = d.steer||0;
+  document.getElementById('steerLabel').textContent = (steer*100).toFixed(0)+'°';
+  document.getElementById('steerBar').style.width = (50+steer*50)+'%';
+
+  // DRS
+  const drsEl=document.getElementById('drsVal');
+  if(d.drs&&d.drsAllowed){drsEl.textContent='ON';drsEl.className='value drs-on';}
+  else{drsEl.textContent='OFF';drsEl.className='value drs-off';}
+
+  // Position/Lap
+  document.getElementById('posVal').textContent = d.position||'—';
+  document.getElementById('lapNum').textContent = d.currentLap+'/'+(d.totalLaps||'—');
+
+  // Fuel
+  document.getElementById('fuelLabel').textContent = (d.fuelInTank||0).toFixed(1)+' L';
+  document.getElementById('fuelBar').style.width = pct((d.fuelInTank||0)/120*100)+'%';
+  document.getElementById('fuelLaps').textContent = d.fuelRemainingLaps!==undefined?d.fuelRemainingLaps.toFixed(1):'—';
+
+  // ERS
+  document.getElementById('ersLabel').textContent = (d.ersStoreEnergy||0).toFixed(1)+' MJ';
+  document.getElementById('ersBar').style.width = pct((d.ersStoreEnergy||0)/4*100)+'%';
+  document.getElementById('ersMode').textContent = ERS_MODES[d.ersDeployMode]||'—';
+
+  // Tyre age
+  document.getElementById('tyreAge').textContent = (d.tyresAgeLaps||0)+' giri';
+
+  // Lap times
+  document.getElementById('lastLapTime').textContent = fmtMs(d.lastLapTime);
+  const deltaEl=document.getElementById('lapDelta');
+  if(d.lastLapTime&&d.bestLapTime){
+    const delta = d.lastLapTime - d.bestLapTime;
+    if(delta<=0)deltaEl.textContent='BEST';else deltaEl.textContent='+'+fmtMs(delta);
+    deltaEl.className='lap-delta '+(delta<=0?'best':'positive');
+  }else{deltaEl.textContent='';}
+
+  document.getElementById('s1Val').textContent = fmtSector(d.s1,0);
+  document.getElementById('s2Val').textContent = fmtSector(d.s2,0);
+  document.getElementById('s3Val').textContent = fmtSector(d.s3,0);
+
+  // Session info
+  document.getElementById('sessionType').textContent = d.sessionTypeLabel||'—';
+  document.getElementById('trackName').textContent = d.trackName||'—';
+  document.getElementById('weatherVal').textContent = d.weather||'—';
+  document.getElementById('tempVal').textContent = (d.airTemp||'—')+'°C / '+(d.trackTemp||'—')+'°C';
+
+  // Tyre widget
+  const tyreInfoEl=document.getElementById('tyreInfo');
+  tyreInfoEl.textContent = `${getTyreName(d.tyreCompoundVisual||0)} — Età: ${d.tyresAgeLaps||0} giri`;
+  const corners=['FL','FR','RL','RR'];
+  const tyreGrid=document.getElementById('tyreGrid');
+  tyreGrid.innerHTML='';
+  (d.tyreInnerTemp||[0,0,0,0]).forEach((t,i)=>{
+    const wear = d.tyreWear?.[i]||0;
+    const surface = d.tyreSurfaceTemp?.[i]||0;
+    const pressure = d.tyresPressure?.[i]||0;
+    const brake = d.brakesTemperature?.[i]||0;
+    const tDmg = d.tyresDamage?.[i]||0;
+    const bDmg = d.brakesDamage?.[i]||0;
+    const div=document.createElement('div');
+    div.className='tyre-corner';
+    const tColor=t>110?'var(--red)':t>90?'var(--orange)':'var(--accent)';
+    const brakeColor=brake>700?'var(--red)':brake>500?'var(--orange)':'var(--text-secondary)';
+    div.innerHTML=`
+      <div class="corner">${corners[i]}</div>
+      <div class="temp" style="color:${tColor}">${t}°C</div>
+      <div style="font-size:9px;color:${brakeColor}">Freni: ${brake}°C</div>
+      <div>Sup: ${surface}°C | ${pressure.toFixed(1)}psi</div>
+      <div class="wear">Usura: ${wear.toFixed(0)}%</div>
+      <div class="wear-bar"><div class="wear-fill" style="width:${pct(wear)}%;background:${wear>80?'var(--red)':wear>60?'var(--orange)':'var(--green)'}"></div></div>
+      ${tDmg>0?`<div style="font-size:9px;color:var(--red)">Danno: ${tDmg}%</div>`:''}
+      ${bDmg>0?`<div style="font-size:9px;color:var(--orange)">Freno: ${bDmg}%</div>`:''}
+    `;
+    tyreGrid.appendChild(div);
+  });
+
+  // Damage grid widget
+  const dmgGrid=document.getElementById('damageGrid');
+  const dmgParts=[
+    {k:'Fondo',v:d.floorDamage},{k:'Diffusore',v:d.diffuserDamage},
+    {k:'Sidepod',v:d.sidepodDamage},{k:'Motore',v:d.engineDamage},
+    {k:'Cambio',v:d.gearBoxDamage},{k:'Ala ant.',v:d.frontWingDamage},
+    {k:'Ala post.',v:d.rearWingDamage},
+  ];
+  dmgGrid.innerHTML='';
+  dmgParts.forEach(p=>{
+    const el=document.createElement('div');
+    el.className='damage-item'+(p.v>50?' critical':p.v>25?' warning':'');
+    el.innerHTML=`<div class="d-label">${p.k}</div><div class="d-value" style="color:${p.v>50?'var(--red)':p.v>25?'var(--orange)':'var(--text-primary)'}">${p.v>0?p.v+'%':'—'}</div>`;
+    dmgGrid.appendChild(el);
+  });
+
+  // Faults
+  const faultParts=[];
+  if(d.drsFault)faultParts.push('DRS fault');
+  if(d.ersFault)faultParts.push('ERS fault');
+  if(d.engineBlown)faultParts.push('MOTORE ESPLOSO');
+  if(d.engineSeized)faultParts.push('MOTORE ROTTO');
+  document.getElementById('faultDisplay').textContent = faultParts.join(' | ');
+
+  // Brake temp history
+  if(brakeTempHistory.length>=MAX_HISTORY)brakeTempHistory.shift();
+  const brkTemps = d.brakesTemperature||[0,0,0,0];
+  brakeTempHistory.push({t:brakeTempHistory.length,fl:brkTemps[0],fr:brkTemps[1],rl:brkTemps[2],rr:brkTemps[3]});
+  updateBrakeChart();
+
+  // Speed history chart
+  if(speedHistory.length>=MAX_HISTORY)speedHistory.shift();
+  speedHistory.push({t:speedHistory.length,s:speed});
+  updateSpeedChart();
+
+  // Race mode strategy info
+  if(isRace){
+    document.getElementById('raceFuelInfo').textContent = `Carburante: ${(d.fuelInTank||0).toFixed(1)}L (${d.fuelRemainingLaps!==undefined?d.fuelRemainingLaps.toFixed(1):'?'} giri)`;
+    document.getElementById('raceTyreInfo').textContent = `Gomme: ${getTyreName(d.tyreCompoundVisual||0)} — età ${d.tyresAgeLaps||0} giri — usura max ${Math.max(...(d.tyreWear||[0])).toFixed(0)}%`;
+    document.getElementById('racePitWindow').textContent = `Posizione: P${d.position||'?'} | Giro: ${d.currentLap||'?'}/${d.totalLaps||'?'}`;
+    const dmgStrs=dmgParts.filter(p=>p.v>0).map(p=>`${p.k}:${p.v}%`);
+    document.getElementById('raceDamages').textContent = dmgStrs.length?'Danni: '+dmgStrs.join(', '):'Danni: nessuno';
+  }
+});
+
+socket.on('standings',(list)=>{
+  if(!list||!list.length)return;
+  // Dashboard standings
+  const t=document.getElementById('standingsTable');
+  let html='<table style="width:100%;border-collapse:collapse;font-size:11px">';
+  html+='<tr style="color:var(--text-secondary);text-transform:uppercase;font-size:9px;border-bottom:1px solid var(--border)"><th style="padding:3px 4px;text-align:center">POS</th><th style="padding:3px 4px">PILOTA</th><th style="padding:3px 4px;text-align:right">ULTIMO</th><th style="padding:3px 4px;text-align:right">ATTUALE</th><th style="padding:3px 4px;text-align:center">SETT</th><th style="padding:3px 4px;text-align:center">GOMMA</th><th style="padding:3px 4px;text-align:center">PIT</th></tr>';
+  list.forEach(c=>{
+    const isPlayer=c.carIndex===0;
+    html+=`<tr style="border-bottom:1px solid var(--border);${isPlayer?'color:var(--accent);font-weight:600':''}">
+      <td style="padding:3px 4px;text-align:center">P${c.position}</td>
+      <td style="padding:3px 4px">${isPlayer?'TU':c.driverName}</td>
+      <td style="padding:3px 4px;text-align:right">${fmtMs(c.lastLapTime)}</td>
+      <td style="padding:3px 4px;text-align:right">${fmtMs(c.currentLapTime)}</td>
+      <td style="padding:3px 4px;text-align:center">S${c.sector||'-'}</td>
+      <td style="padding:3px 4px;text-align:center">${TYRE_NAMES[c.tyreCompound]||'-'}</td>
+      <td style="padding:3px 4px;text-align:center">${c.pitStatus?'🛑':'—'}</td>
+    </tr>`;
+  });
+  html+='</table>';
+  t.innerHTML=html;
+
+  // Large standings for race mode
+  const tl=document.getElementById('standingsLarge');
+  let html2='<table><tr><th>POS</th><th>PILOTA</th><th>ULTIMO</th><th>ATTUALE</th><th>GOMMA</th><th>PIT</th></tr>';
+  list.forEach(c=>{
+    const isPlayer=c.carIndex===0;
+    html2+=`<tr class="${isPlayer?'player-row':''}">
+      <td>P${c.position}</td><td>${isPlayer?'TU':c.driverName}</td>
+      <td>${fmtMs(c.lastLapTime)}</td><td>${fmtMs(c.currentLapTime)}</td>
+      <td>${TYRE_NAMES[c.tyreCompound]||'-'}</td>
+      <td>${c.pitStatus?'🛑':'—'}</td>
+    </tr>`;
+  });
+  html2+='</table>';
+  tl.innerHTML=html2;
+});
+
+socket.on('advice',(a)=>{
+  if(!a)return;
+  // Dashboard
+  const container=document.getElementById('adviceContainer');
+  let empty=container.querySelector('[style]');
+  if(empty)container.innerHTML='';
+  const card=document.createElement('div');
+  card.className='advice-card '+a.severity+' fade-in';
+  card.innerHTML=`<div class="adv-title">${a.message}</div><div class="adv-detail">${a.detail||''}</div>`;
+  container.prepend(card);
+  while(container.children.length>30)container.removeChild(container.lastChild);
+
+  // Race mode
+  const rc=document.getElementById('raceAdviceContainer');
+  empty=rc.querySelector('[style]');
+  if(empty)rc.innerHTML='';
+  const card2=document.createElement('div');
+  card2.className='advice-card '+a.severity+' fade-in';
+  card2.innerHTML=`<div class="adv-title">${a.message}</div><div class="adv-detail">${a.detail||''}</div>`;
+  rc.prepend(card2);
+  while(rc.children.length>50)rc.removeChild(rc.lastChild);
+});
+
+socket.on('session_started',()=>{
+  document.getElementById('statusDot').className='status-dot live';
+  document.getElementById('statusText').textContent='LIVE';
+});
+
+socket.on('session_ended',()=>{
+  document.getElementById('statusDot').className='status-dot stopped';
+  document.getElementById('statusText').textContent='STANDBY';
+});
+
+// ── Sessions ─────────────────────────────────────────────
+socket.on('sessions',(sessions)=>{
+  const list=document.getElementById('sessionList');
+  list.innerHTML='';
+  if(!sessions||!sessions.length){list.innerHTML='<div style="color:var(--text-secondary);font-size:12px">Nessuna sessione salvata</div>';return;}
+  sessionIdMap={};
+  sessions.forEach(s=>{
+    sessionIdMap[s.id]=s;
+    const div=document.createElement('div');
+    div.className='session-item';
+    div.dataset.id=s.id;
+    div.innerHTML=`
+      <div class="s-type">${s.session_type_label||'Sconosciuto'} <span class="s-status ${s.status}">${s.status}</span></div>
+      <div class="s-meta">
+        <span>🏁 Tracciato ${s.track_id!==null?s.track_id:'—'}</span>
+        <span>📅 ${s.start_time||''}</span>
+        ${s.air_temp!==null?`<span>🌡 ${s.air_temp}°C</span>`:''}
+        ${s.total_laps?`<span>🔁 ${s.total_laps} giri</span>`:''}
+      </div>
+    `;
+    div.addEventListener('click',()=>{
+      document.querySelectorAll('.session-item').forEach(e=>e.classList.remove('active'));
+      div.classList.add('active');
+      loadLaps(s.id);
+    });
+    list.appendChild(div);
+  });
+});
+
+socket.on('laps',(laps)=>{
+  const detail=document.getElementById('sessionDetail');
+  const table=document.getElementById('lapsTable');
+  if(!laps||!laps.length){detail.style.display='none';return;}
+  detail.style.display='block';
+  selectedLapNums=new Set();
+  document.getElementById('selectedCount').textContent='';
+  document.getElementById('exportSelectedBtn').style.display='none';
+  let html='<table style="width:100%;font-size:11px;border-collapse:collapse"><tr style="color:var(--text-secondary);text-transform:uppercase;font-size:9px"><th style="padding:4px 6px"><input type="checkbox" id="selectAllLaps"></th><th style="padding:4px 6px;text-align:left">#</th><th style="padding:4px 6px;text-align:left">Macchina</th><th style="padding:4px 6px;text-align:right">Tempo</th><th style="padding:4px 6px;text-align:right">S1</th><th style="padding:4px 6px;text-align:right">S2</th><th style="padding:4px 6px;text-align:right">S3</th><th style="padding:4px 6px;text-align:center">Valido</th><th style="padding:4px 6px;text-align:left">Gomma</th></tr>';
+  laps.forEach(l=>{
+    html+=`<tr style="border-top:1px solid var(--border)">
+      <td style="padding:4px 6px"><input type="checkbox" class="lap-check" data-lap="${l.lap_number}" data-car="${l.car_index}"></td>
+      <td style="padding:4px 6px">${l.lap_number}</td>
+      <td style="padding:4px 6px">${l.car_index}</td>
+      <td style="padding:4px 6px;text-align:right;font-weight:600">${fmtMs(l.lap_time_ms)}</td>
+      <td style="padding:4px 6px;text-align:right">${fmtMs(l.sector1_ms)}</td>
+      <td style="padding:4px 6px;text-align:right">${fmtMs(l.sector2_ms)}</td>
+      <td style="padding:4px 6px;text-align:right">${fmtMs(l.sector3_ms)}</td>
+      <td style="padding:4px 6px;text-align:center;color:${l.valid?'var(--green)':'var(--red)'}">${l.valid?'✓':'✗'}</td>
+      <td style="padding:4px 6px">${getTyreName(l.tyre_compound)||'—'}</td>
+    </tr>`;
+  });
+  html+='</table>';
+  table.innerHTML=html;
+
+  // Select All checkbox
+  document.getElementById('selectAllLaps').addEventListener('change',function(){
+    document.querySelectorAll('.lap-check').forEach(cb=>{
+      cb.checked=this.checked;
+      const lapNum=parseInt(cb.dataset.lap);
+      if(this.checked)selectedLapNums.add(lapNum);
+      else selectedLapNums.delete(lapNum);
+    });
+    updateSelectedExportBtn();
+  });
+
+  // Individual checkboxes
+  document.querySelectorAll('.lap-check').forEach(cb=>{
+    cb.addEventListener('change',function(){
+      const lapNum=parseInt(this.dataset.lap);
+      if(this.checked)selectedLapNums.add(lapNum);
+      else selectedLapNums.delete(lapNum);
+      updateSelectedExportBtn();
+    });
+  });
+
+  // Delete button
+  const activeItem=document.querySelector('.session-item.active');
+  if(activeItem){
+    document.getElementById('deleteSessionBtn').onclick=()=>{
+      if(confirm('Eliminare la sessione '+activeItem.dataset.id+'? Dati irreversibili.')){
+        socket.emit('delete_session',{sessionId:parseInt(activeItem.dataset.id)});
+      }
+    };
+  }
+});
+
+socket.on('session_deleted',()=>{
+  document.getElementById('sessionDetail').style.display='none';
+  document.getElementById('exportSelectedBtn').style.display='none';
+});
+
+function updateSelectedExportBtn(){
+  const btn=document.getElementById('exportSelectedBtn');
+  const count=document.getElementById('selectedCount');
+  if(selectedLapNums.size>0){
+    btn.style.display='inline-block';
+    count.textContent=selectedLapNums.size+' giro/i selezionati';
+  }else{
+    btn.style.display='none';
+    count.textContent='';
+  }
+}
+
+// ── Export ───────────────────────────────────────────────
+socket.on('export_result',(r)=>{
+  const el=document.getElementById('exportResult');
+  if(r.success){
+    el.style.display='block';
+    document.getElementById('exportOutput').value=r.data;
+    document.getElementById('downloadExportLink').style.display='none';
+  }else{
+    el.style.display='block';
+    document.getElementById('exportOutput').value='ERRORE: '+r.error;
+  }
+});
+
+socket.on('export_download_ready',(r)=>{
+  if(r.error){alert('Errore: '+r.error);return;}
+  const link=document.getElementById('downloadExportLink');
+  link.style.display='inline-block';
+  link.textContent='Scarica '+r.filename;
+  link.onclick=()=>{window.open(r.url);};
+});
+
+// ── Charts ───────────────────────────────────────────────
+function updateSpeedChart(){
+  const canvas=document.getElementById('speedHistoryChart');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  if(speedChart){speedChart.destroy();}
+  if(speedHistory.length<2)return;
+  speedChart=new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:speedHistory.map((_,i)=>i),
+      datasets:[{
+        data:speedHistory.map(d=>d.s),
+        borderColor:'#00d4aa',
+        backgroundColor:'rgba(0,212,170,.08)',
+        fill:true,borderWidth:2,pointRadius:0,tension:.3
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:0},
+      plugins:{legend:{display:false}},
+      scales:{x:{display:false,grid:{display:false}},y:{display:false,grid:{display:false},min:0}}
+    }
+  });
+}
+
+function updateBrakeChart(){
+  const canvas=document.getElementById('brakeTempChart');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  if(brakeChart){brakeChart.destroy();}
+  if(brakeTempHistory.length<2)return;
+  const data=brakeTempHistory;
+  brakeChart=new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:data.map((_,i)=>i),
+      datasets:[
+        {label:'FL',data:data.map(d=>d.fl),borderColor:'#ff3355',borderWidth:1.5,pointRadius:0,tension:.3},
+        {label:'FR',data:data.map(d=>d.fr),borderColor:'#ff8800',borderWidth:1.5,pointRadius:0,tension:.3},
+        {label:'RL',data:data.map(d=>d.rl),borderColor:'#448aff',borderWidth:1.5,pointRadius:0,tension:.3},
+        {label:'RR',data:data.map(d=>d.rr),borderColor:'#bb86fc',borderWidth:1.5,pointRadius:0,tension:.3},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:0},
+      plugins:{legend:{labels:{color:'#8899aa',boxWidth:8,font:{size:8}}}},
+      scales:{
+        x:{display:false,grid:{display:false}},
+        y:{display:false,grid:{display:false},min:0}
+      }
+    }
+  });
+}
+
+// ── Session / Export helpers ─────────────────────────────
+function loadSessions(){socket.emit('get_sessions');}
+function loadLaps(sessionId){socket.emit('get_laps',{sessionId});}
+
+function loadExportSessions(){
+  socket.emit('get_sessions');
+  socket.once('sessions',(sessions)=>{
+    const sel=document.getElementById('exportSession');
+    sel.innerHTML='<option value="">— Seleziona —</option>';
+    (sessions||[]).forEach(s=>{
+      const opt=document.createElement('option');
+      opt.value=s.id;
+      opt.textContent=`${s.session_type_label||'?'} — ${s.start_time||''}`;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function loadExportLapSelector(laps){
+  const container=document.getElementById('exportLapList');
+  container.innerHTML='';
+  selectedLapsForExport=new Set();
+  (laps||[]).forEach(l=>{
+    const chip=document.createElement('div');
+    chip.className='lap-chip';
+    chip.textContent='Giro '+l;
+    chip.dataset.lap=l;
+    chip.addEventListener('click',()=>{
+      chip.classList.toggle('selected');
+      if(chip.classList.contains('selected'))selectedLapsForExport.add(l);
+      else selectedLapsForExport.delete(l);
+    });
+    container.appendChild(chip);
+  });
+}
+
+function getSelectedExportParams(){
+  const params=[];
+  if(document.getElementById('grpBase').checked)params.push('base');
+  if(document.getElementById('grpVehicle').checked)params.push('vehicle');
+  if(document.getElementById('grpDamage').checked)params.push('damage');
+  if(document.getElementById('grpLap').checked)params.push('lap');
+  return params;
+}
+
+// Export session change
+document.getElementById('exportSession').addEventListener('change',async function(){
+  const sid=parseInt(this.value);
+  if(!sid){loadExportLapSelector([]);return;}
+  const laps=await new Promise(resolve=>{
+    socket.emit('get_laps',{sessionId:sid});
+    socket.once('laps',l=>resolve(l||[]));
+  });
+  const uniqueLaps=[...new Set(laps.map(l=>l.lap_number))].sort((a,b)=>a-b);
+  loadExportLapSelector(uniqueLaps);
+});
+
+document.getElementById('exportLapInput').addEventListener('input',function(){
+  const val=this.value;
+  if(!val)return;
+  const nums=[];
+  val.split(',').forEach(part=>{
+    part=part.trim();
+    if(part.includes('-')){
+      const [a,b]=part.split('-').map(Number);
+      for(let i=a;i<=b;i++)nums.push(i);
+    }else if(part){nums.push(Number(part));}
+  });
+  nums.forEach(n=>{
+    const chip=document.querySelector(`.lap-chip[data-lap="${n}"]`);
+    if(chip){chip.classList.add('selected');selectedLapsForExport.add(n);}
+  });
+});
+
+// Anteprima
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  const sessionId=parseInt(document.getElementById('exportSession').value);
+  if(!sessionId){alert('Seleziona una sessione');return;}
+  const params=getSelectedExportParams();
+  socket.emit('export',{
+    sessionId,
+    carIndex:parseInt(document.getElementById('exportCarIndex').value)||0,
+    lapNumbers:[...selectedLapsForExport],
+    format:document.getElementById('exportFormat').value,
+    includeParams:params.length===4?null:params,
+    aiSummary:document.getElementById('exportAiSummary').checked,
+  });
+});
+
+// Scarica file
+document.getElementById('exportDownloadBtn').addEventListener('click',()=>{
+  const sessionId=parseInt(document.getElementById('exportSession').value);
+  if(!sessionId){alert('Seleziona una sessione');return;}
+  const params=getSelectedExportParams();
+  socket.emit('export_download',{
+    sessionId,
+    carIndex:parseInt(document.getElementById('exportCarIndex').value)||0,
+    lapNumbers:[...selectedLapsForExport],
+    format:document.getElementById('exportFormat').value,
+    includeParams:params.length===4?null:params,
+    aiSummary:document.getElementById('exportAiSummary').checked,
+  });
+});
+
+// Export selected laps from session page
+document.getElementById('exportSelectedBtn').addEventListener('click',()=>{
+  switchTab('export');
+  // Copy selected lap numbers to export page
+  selectedLapsForExport = new Set(selectedLapNums);
+  const chipContainer=document.getElementById('exportLapList');
+  chipContainer.querySelectorAll('.lap-chip').forEach(chip=>{
+    const lap=parseInt(chip.dataset.lap);
+    if(selectedLapsForExport.has(lap))chip.classList.add('selected');
+    else chip.classList.remove('selected');
+  });
+  document.getElementById('exportLapInput').value = [...selectedLapsForExport].sort((a,b)=>a-b).join(',');
+});
+
+document.getElementById('copyExportBtn').addEventListener('click',()=>{
+  const ta=document.getElementById('exportOutput');
+  ta.select();
+  navigator.clipboard.writeText(ta.value).catch(()=>{});
+});
+
+// Settings
+document.getElementById('saveSettingsBtn').addEventListener('click',()=>{
+  const port=parseInt(document.getElementById('settingsPort').value)||20777;
+  socket.emit('update_config',{udp_port:port});
+  alert('Configurazione salvata. Riavvia l\'app per applicare la nuova porta.');
+});
+
+// Init
+loadSessions();
+</script>
+</body>
+</html>

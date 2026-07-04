@@ -1,0 +1,6 @@
+{
+    "udp_port": 20777,
+    "session_timeout_seconds": 8,
+    "telemetry_sample_ms": 100,
+    "theme": "dark"
+}
